@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 DEPORTES = [
     "soccer_spain_la_liga",
@@ -33,6 +34,26 @@ ANTIGUEDAD_MAX_MIN = 30
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SALIDA = os.path.join(RAIZ, "docs", "data.json")
+F_CONFIG = os.path.join(RAIZ, "docs", "config.json")
+CONFIG_DEF = {"deportes": DEPORTES, "veces_dia": 3, "hora_inicio": 9, "hora_fin": 21, "mercados": ["h2h"]}
+
+
+def cargar_config():
+    c = dict(CONFIG_DEF)
+    try:
+        with open(F_CONFIG, encoding="utf-8") as f:
+            c.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    return c
+
+
+def horas_busqueda(c):
+    """Horas (hora de España) en que toca buscar, repartidas entre inicio y fin."""
+    v, a, b = int(c["veces_dia"]), int(c["hora_inicio"]), int(c["hora_fin"])
+    if v <= 1 or b <= a:
+        return [a]
+    return sorted({a + round(i * (b - a) / (v - 1)) for i in range(v)})
 
 
 def pedir(url):
@@ -122,6 +143,12 @@ def main():
         print("Falta el secreto ODDS_API_KEY: no se busca nada todavía.")
         return
     ahora = datetime.now(timezone.utc)
+    c = cargar_config()
+    forzar = "--forzar" in sys.argv
+    hora_es = ahora.astimezone(ZoneInfo("Europe/Madrid")).hour
+    if not forzar and hora_es not in horas_busqueda(c):
+        print(f"No toca buscar a las {hora_es}h (horas: {horas_busqueda(c)})")
+        return
     previo = {}
     try:
         with open(SALIDA, encoding="utf-8") as f:
@@ -130,9 +157,13 @@ def main():
         pass
 
     eventos, creditos, errores = [], None, []
-    params = urllib.parse.urlencode({"apiKey": clave, "markets": "h2h", "oddsFormat": "decimal",
+    gen_prev = fecha(previo.get("generado"))
+    if not forzar and gen_prev and (ahora - gen_prev).total_seconds() < 50 * 60:
+        print("Ya se buscó hace menos de una hora")
+        return
+    params = urllib.parse.urlencode({"apiKey": clave, "markets": ",".join(c["mercados"]), "oddsFormat": "decimal",
                                      "dateFormat": "iso", "bookmakers": ",".join(CASAS)})
-    for dep in DEPORTES:
+    for dep in c["deportes"]:
         try:
             datos, cab = pedir(f"https://api.the-odds-api.com/v4/sports/{dep}/odds?{params}")
             eventos += [compactar(e) for e in datos]

@@ -1,0 +1,7 @@
+{
+  "deportes": ["soccer_spain_la_liga", "soccer_epl", "soccer_uefa_champs_league", "basketball_euroleague"],
+  "veces_dia": 3,
+  "hora_inicio": 9,
+  "hora_fin": 21,
+  "mercados": ["h2h"]
+}

@@ -135,6 +135,25 @@ details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;fo
         <label class="sm">Beneficio mínimo (%)<input id="ajMin" type="number" inputmode="decimal" min="0" step="0.1"></label>
       </div>
     </div>
+    <div class="card" style="margin-top:14px" id="cfgCard">
+      <h3>Búsqueda automática</h3>
+      <p class="sm mute" style="margin:4px 0 0">Común para los dos móviles. Cambiarla necesita tu cuenta de GitHub.</p>
+      <div class="sec">Deportes y ligas</div>
+      <div id="cfgDep"></div>
+      <div class="sec">Cuándo buscar (hora de España)</div>
+      <label class="sm">Veces al día<select id="cfgVeces"><option value="1">1 vez</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="4">4 veces</option><option value="6">6 veces</option><option value="8">8 veces</option></select></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+        <label class="sm">Desde las<select id="cfgIni"></select></label>
+        <label class="sm">Hasta las<select id="cfgFin"></select></label>
+      </div>
+      <div class="sec">Mercados</div>
+      <label class="tog"><span class="nm">Ganador / 1X2<br><span class="xs mute">Siempre incluido</span></span><input type="checkbox" checked disabled></label>
+      <label class="tog"><span class="nm">Más/menos goles o puntos<br><span class="xs mute">Dobla el gasto de créditos</span></span><input type="checkbox" id="cfgTot"></label>
+      <p id="cfgHoras" class="sm" style="margin:12px 0 0"></p>
+      <div id="cfgCoste" class="note g" style="margin-top:10px"></div>
+      <button class="b w" id="cfgSave" style="margin-top:14px">Guardar cambios</button>
+      <p class="xs mute" style="margin:8px 0 0">Se abrirá GitHub con los cambios ya escritos: pulsa «Create» o «Submit new issue». En 1 o 2 minutos se aplican y se hace una búsqueda.</p>
+    </div>
     <div class="card" style="margin-top:14px">
       <h3>Avisos en el móvil</h3>
       <p class="sm">Instala la app gratuita <b>ntfy</b> (<a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">iPhone</a>) y suscríbete al tema privado que te pasó Claude. Te sonará el móvil cuando aparezca una oportunidad.</p>
@@ -177,7 +196,18 @@ const CASAS={
 };
 const SP={ball:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/></svg>',
   bask:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>'};
-const HORAS_UTC=[8,14,19];
+const DEPORTES={
+  soccer_spain_la_liga:'LaLiga',soccer_spain_segunda_division:'LaLiga Hypermotion (2ª)',soccer_epl:'Premier League',
+  soccer_uefa_champs_league:'Champions League',soccer_uefa_europa_league:'Europa League',soccer_uefa_europa_conference_league:'Conference League',
+  soccer_italy_serie_a:'Serie A (Italia)',soccer_germany_bundesliga:'Bundesliga (Alemania)',soccer_france_ligue_one:'Ligue 1 (Francia)',
+  soccer_portugal_primeira_liga:'Liga Portugal',soccer_netherlands_eredivisie:'Eredivisie (Países Bajos)',
+  basketball_euroleague:'Euroliga',basketball_nba:'NBA'};
+const REPO=(()=>{const o=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'mikoke2005-sp';const r=location.pathname.split('/').filter(Boolean)[0]||'radar-cuotas';return o+'/'+r})();
+let CFG={deportes:['soccer_spain_la_liga','soccer_epl','soccer_uefa_champs_league','basketball_euroleague'],veces_dia:3,hora_inicio:9,hora_fin:21,mercados:['h2h']};
+function horasDe(c){const v=+c.veces_dia,a=+c.hora_inicio,b=+c.hora_fin;if(v<=1||b<=a)return[a];return[...new Set(Array.from({length:v},(_,i)=>a+Math.round(i*(b-a)/(v-1))))].sort((x,y)=>x-y)}
+const horaES=d=>+new Intl.DateTimeFormat('es-ES',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Madrid'}).format(d);
+const coste=c=>c.deportes.length*c.mercados.length;
+function abrirIssue(t,b){window.open(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`,'_blank','noopener')}
 
 /* ======================= utilidades ======================= */
 const $=i=>document.getElementById(i);
@@ -195,7 +225,7 @@ const ini=n=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 let A=LS.get('ajustes',{casas:Object.keys(CASAS),importe:100,redondeo:1,min:0.5});
 let DATA=null,DEMO=false,guia=null,tab='tOps';
 
-function proxima(){const d=new Date();for(let k=0;k<2;k++)for(const h of HORAS_UTC){const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+k,h));if(t>d)return t}}
+function proxima(){const hs=horasDe(CFG),t=new Date();t.setMinutes(5,0,0);for(let i=0;i<48;i++){if(t>new Date()&&hs.includes(horaES(t)))return t;t.setHours(t.getHours()+1)}return t}
 
 /* ======================= detección ======================= */
 const ef=(casa,p)=>1+(p-1)*(1-((CASAS[casa]||{}).com||0));
@@ -244,6 +274,8 @@ function render(){
   $('hero').innerHTML=sbs.length
     ?`<div class="k">${DEMO?'Ejemplo para practicar':'Oportunidades ahora'}</div><div class="v">${sbs.length===1?'1 surebet':sbs.length+' surebets'}</div><div class="s">La mejor: <b>+${pct(best.ben)}</b> · ${esc(best.ev.local)} vs ${esc(best.ev.visitante)}</div>`
     :`<div class="k">Oportunidades ahora</div><div class="v">Ninguna</div><div class="s">${DATA?`${(DATA.eventos||[]).length} partidos revisados en tus ${A.casas.length} casas`:'Cargando datos…'}</div>`;
+  if(!DEMO)$('hero').insertAdjacentHTML('beforeend',`<button id="bAhora" style="margin-top:14px;background:#fff;color:var(--blue);min-height:44px">Buscar ahora</button>`);
+  const ba=$('bAhora');if(ba)ba.addEventListener('click',buscarAhora);
   if(tab==='tOps')renderOps(sbs);
   if(tab==='tHist')renderHist();
 }
@@ -280,9 +312,32 @@ function renderAj(){
 }
 $('tAj').addEventListener('change',()=>{A={casas:[...$('ajCasas').querySelectorAll('input:checked')].map(e=>e.value),importe:Math.max(5,+$('ajImp').value||100),redondeo:+$('ajRed').value,min:Math.max(0,+$('ajMin').value||0)};LS.set('ajustes',A);render()});
 
-function irTab(t){tab=t;for(const s of ['tOps','tHist','tAj'])$(s).hidden=s!==t;for(const b of document.querySelectorAll('nav button')){if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}if(t==='tAj')renderAj();render();scrollTo(0,0)}
+function irTab(t){tab=t;for(const s of ['tOps','tHist','tAj'])$(s).hidden=s!==t;for(const b of document.querySelectorAll('nav button')){if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}if(t==='tAj'){renderAj();renderCfg()}render();scrollTo(0,0)}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>irTab(b.dataset.t));
 $('bDemo').addEventListener('click',cargarDemo);
+
+function buscarAhora(){
+  if(!confirm(`Se abrirá GitHub para pedir una búsqueda ahora (gasta ${coste(CFG)} créditos). Pulsa «Create» allí y vuelve en 1 o 2 minutos.`))return;
+  abrirIssue('Buscar ahora','Búsqueda pedida desde la app Radar de cuotas.');
+}
+function renderCfg(){
+  const c=CFG,todos={...DEPORTES};for(const d of c.deportes)if(!todos[d])todos[d]=d;
+  $('cfgDep').innerHTML=Object.entries(todos).map(([k,n])=>`<label class="tog"><span class="nm">${esc(n)}</span><input type="checkbox" name="cdep" value="${esc(k)}"${c.deportes.includes(k)?' checked':''}></label>`).join('');
+  const opts=Array.from({length:24},(_,h)=>`<option value="${h}">${String(h).padStart(2,'0')}:00</option>`).join('');
+  $('cfgIni').innerHTML=opts;$('cfgFin').innerHTML=opts;
+  $('cfgVeces').value=String(c.veces_dia);$('cfgIni').value=String(c.hora_inicio);$('cfgFin').value=String(c.hora_fin);$('cfgTot').checked=c.mercados.includes('totals');
+  cfgCoste();
+}
+function leerCfg(){return{deportes:[...document.querySelectorAll('input[name=cdep]:checked')].map(e=>e.value),veces_dia:+$('cfgVeces').value,hora_inicio:+$('cfgIni').value,hora_fin:+$('cfgFin').value,mercados:$('cfgTot').checked?['h2h','totals']:['h2h']}}
+function cfgCoste(){
+  const c=leerCfg(),hs=horasDe(c),mes=coste(c)*hs.length*30;
+  $('cfgHoras').innerHTML=c.hora_fin<c.hora_inicio?'<b style="color:var(--red)">La hora final debe ser posterior a la inicial.</b>':`Buscará a las <b>${hs.map(h=>String(h).padStart(2,'0')+':00').join(', ')}</b>.`;
+  const el=$('cfgCoste');el.className='note '+(mes>470?'r':mes>380?'w':'g');
+  el.innerHTML=`Cada búsqueda gasta <b>${coste(c)} créditos</b>. Al mes: unos <b>${mes}</b> de 500 gratuitos.`+(mes>470?' Es demasiado: quita deportes o busca menos veces.':mes>380?' Queda poco margen para «Buscar ahora».':'');
+  $('cfgSave').disabled=!c.deportes.length||c.hora_fin<c.hora_inicio;
+}
+$('cfgCard').addEventListener('change',e=>{e.stopPropagation();cfgCoste()});
+$('cfgSave').addEventListener('click',()=>{const c=leerCfg();abrirIssue('Ajustes de búsqueda','Ajustes enviados desde la app Radar de cuotas. No edites el bloque de abajo.\n\n```json\n'+JSON.stringify(c,null,2)+'\n```')});
 
 /* ======================= guía ======================= */
 function abrir(x){guia={x,legs:x.legs.map(l=>({...l,vista:l.cuota,hecha:false,imp:0})),total:A.importe,red:A.redondeo,paso:-1,salir:false};$('guia').hidden=false;document.body.style.overflow='hidden';renderG()}
@@ -350,6 +405,7 @@ function cargarDemo(){
   irTab('tOps');
 }
 async function cargar(){
+  try{const r=await fetch('config.json?t='+Date.now(),{cache:'no-store'});if(r.ok)CFG={...CFG,...await r.json()}}catch{}
   try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;DATA=await r.json();DEMO=false}
   catch{if(!DATA){$('stat').textContent='Sin conexión';}}
   if(DATA&&!(DATA.eventos||[]).length&&!DATA.generado){$('stat').textContent='Esperando la primera búsqueda'}

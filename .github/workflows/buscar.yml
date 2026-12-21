@@ -2,17 +2,20 @@ name: Buscar surebets
 
 on:
   schedule:
-    # 3 veces al día (hora UTC): 9:00, 15:00 y 20:00 en España (horario de invierno)
-    - cron: "0 8,14,19 * * *"
+    # Cada hora; el script decide si toca buscar según docs/config.json
+    - cron: "5 * * * *"
   workflow_dispatch: {}
   push:
     branches: [main]
     paths: ["docs/**", "scripts/**", ".github/workflows/**"]
+  issues:
+    types: [opened]
 
 permissions:
   contents: write
   pages: write
   id-token: write
+  issues: write
 
 concurrency:
   group: buscar
@@ -20,30 +23,58 @@ concurrency:
 
 jobs:
   buscar:
+    # Las peticiones por issue solo se aceptan del dueño del repositorio
+    if: github.event_name != 'issues' || github.event.issue.user.login == github.repository_owner
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      cambios: ${{ steps.guardar.outputs.cambios }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Aplicar ajustes enviados desde la app
+        id: ajustes
+        if: github.event_name == 'issues' && startsWith(github.event.issue.title, 'Ajustes')
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: echo "msg=$(python scripts/aplicar_ajustes.py 2>&1)" >> "$GITHUB_OUTPUT"
       - name: Buscar cuotas
         if: github.event_name != 'push'
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-        run: python scripts/buscar.py
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then python scripts/buscar.py; else python scripts/buscar.py --forzar; fi
       - name: Guardar datos
+        id: guardar
         if: github.event_name != 'push'
         run: |
           git config user.name "surebets-bot"
           git config user.email "surebets-bot@users.noreply.github.com"
-          git add docs/data.json
-          git commit -m "Actualizar cuotas" || echo "Sin cambios"
-          git push
+          git add docs/data.json docs/config.json
+          if git commit -m "Actualizar cuotas"; then git push && echo "cambios=si" >> "$GITHUB_OUTPUT"; else echo "Sin cambios"; fi
+      - name: Responder y cerrar la petición
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSG: ${{ steps.ajustes.outputs.msg }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body "${MSG:-Búsqueda realizada.} Vuelve a la app para ver el resultado."
+          gh issue close ${{ github.event.issue.number }} --repo ${{ github.repository }}
+
+  publicar:
+    needs: buscar
+    if: github.event_name == 'push' || needs.buscar.outputs.cambios == 'si'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
