@@ -63,7 +63,7 @@ h3{font-size:18px;margin:0}
 .av{width:34px;height:34px;border-radius:10px;color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
 .leg .q{font-weight:800;font-variant-numeric:tabular-nums}
 .note{border-radius:12px;padding:10px 12px;font-size:14px}
-.note.w{background:rgba(255,180,0,.16)}.note.r{background:rgba(230,38,31,.12)}.note.g{background:rgba(0,160,90,.13)}
+.note.w{background:rgba(255,180,0,.16)}.note.r{white-space:normal;text-align:left}.cst{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:6px 0}.cst b{text-align:right}.note.r{background:rgba(230,38,31,.12)}.note.g{background:rgba(0,160,90,.13)}
 .empty{text-align:center;padding:28px 10px}
 .empty svg{margin:0 auto 6px;display:block}
 
@@ -151,13 +151,13 @@ details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;fo
       <p class="xs mute" style="margin:8px 0 0">La llave solo puede lanzar búsquedas en radar-cuotas y se guarda únicamente en este móvil. Para el móvil de tu hijo, haz lo mismo allí.</p>
     </div>
     <div class="card" style="margin-top:14px" id="cfgCard">
-      <h3>Búsqueda automática</h3>
-      <p class="sm mute" style="margin:4px 0 0">Común para los dos móviles. Cambiarla necesita tu cuenta de GitHub.</p>
+      <h3>Qué buscar</h3>
+      <p class="sm mute" style="margin:4px 0 0">Común para los dos móviles.</p>
       <div class="sec">Deportes y ligas</div>
       <div id="cfgDep"></div>
-      <div class="sec">Cuándo buscar (hora de España)</div>
-      <label class="sm">Veces al día<select id="cfgVeces"><option value="1">1 vez</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="4">4 veces</option><option value="6">6 veces</option><option value="8">8 veces</option></select></label>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+      <div class="sec">Cuándo buscar sola (hora de España)</div>
+      <label class="sm">Búsqueda automática<select id="cfgVeces"><option value="0">Apagada (solo «Buscar ahora»)</option><option value="1">1 vez</option><option value="2">2 veces</option><option value="3">3 veces</option><option value="4">4 veces</option><option value="6">6 veces</option><option value="8">8 veces</option></select></label>
+      <div id="cfgHorario" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
         <label class="sm">Desde las<select id="cfgIni"></select></label>
         <label class="sm">Hasta las<select id="cfgFin"></select></label>
       </div>
@@ -230,7 +230,7 @@ const DEPORTES={
   basketball_euroleague:'Euroliga',basketball_nba:'NBA'};
 const REPO=(()=>{const o=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'mikoke2005-sp';const r=location.pathname.split('/').filter(Boolean)[0]||'radar-cuotas';return o+'/'+r})();
 let CFG={deportes:['soccer_spain_la_liga','soccer_epl','soccer_uefa_champs_league','basketball_euroleague'],veces_dia:3,hora_inicio:9,hora_fin:21,mercados:['h2h']};
-function horasDe(c){const v=+c.veces_dia,a=+c.hora_inicio,b=+c.hora_fin;if(v<=1||b<=a)return[a];return[...new Set(Array.from({length:v},(_,i)=>a+Math.round(i*(b-a)/(v-1))))].sort((x,y)=>x-y)}
+function horasDe(c){const v=+c.veces_dia,a=+c.hora_inicio,b=+c.hora_fin;if(v<=0)return[];if(v<=1||b<=a)return[a];return[...new Set(Array.from({length:v},(_,i)=>a+Math.round(i*(b-a)/(v-1))))].sort((x,y)=>x-y)}
 const horaES=d=>+new Intl.DateTimeFormat('es-ES',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Madrid'}).format(d);
 let ACT=null;
 const GRUPOS={Soccer:'Fútbol',Basketball:'Baloncesto',Tennis:'Tenis','American Football':'Fútbol americano','Ice Hockey':'Hockey hielo','Mixed Martial Arts':'MMA',Boxing:'Boxeo',Baseball:'Béisbol','Rugby League':'Rugby League','Rugby Union':'Rugby Union',Cricket:'Críquet','Aussie Rules':'Fútbol australiano',Handball:'Balonmano',Lacrosse:'Lacrosse',Volleyball:'Voleibol',Golf:'Golf',Politics:'Política'};
@@ -259,15 +259,16 @@ let A=LS.get('ajustes',{casas:Object.keys(CASAS),importe:100,redondeo:1,min:0.5}
 let ESPERA=null;{const g=new URLSearchParams(location.search).get('g');if(g&&!isNaN(new Date(g)))ESPERA={g:new Date(g).getTime(),hasta:Date.now()+6*6e4}}
 let DATA=null,DEMO=false,guia=null,tab='tOps';
 
-function proxima(){const hs=horasDe(CFG),t=new Date();t.setMinutes(5,0,0);for(let i=0;i<48;i++){if(t>new Date()&&hs.includes(horaES(t)))return t;t.setHours(t.getHours()+1)}return t}
+function proxima(){const hs=horasDe(CFG);if(!hs.length)return null;t=new Date();t.setMinutes(5,0,0);for(let i=0;i<48;i++){if(t>new Date()&&hs.includes(horaES(t)))return t;t.setHours(t.getHours()+1)}return t}
 
 /* ======================= detección ======================= */
 const ef=(casa,p)=>1+(p-1)*(1-((CASAS[casa]||{}).com||0));
 function detectar(data,T){
-  const S=T?T:DEMO?{...A,casas:Object.keys(CASAS),min:0}:A;const ok=new Set(S.casas),out=[],ahora=Date.now(),gen=new Date(data.generado).getTime();
+  const S=T?T:DEMO?{...A,casas:Object.keys(CASAS),min:0}:A;const DES=DEMO?new Set():new Set(LS.get('descartadas',[]).map(x=>x.k));const ok=new Set(S.casas),out=[],ahora=Date.now(),gen=new Date(data.generado).getTime();
   for(const ev of data.eventos||[]){
     if(new Date(ev.inicio).getTime()<=ahora)continue;
     for(const m of ev.mercados){
+      if(DES.has(ev.id+'|'+m.tipo+'|'+m.linea))continue;
       const best={},all={};
       for(const [casa,cs] of Object.entries(m.cuotas)){
         if(!ok.has(casa))continue;
@@ -303,7 +304,7 @@ function plan(G){
 function render(){
   const sbs=DATA?detectar(DATA):[];
   // estado
-  if(DATA&&!DATA.generado&&!DEMO){$('stat').textContent='Esperando la primera búsqueda'}else if(DATA){$('stat').innerHTML=DEMO?'Modo ejemplo<br><a href="./" style="color:#fff">Salir</a>':`Actualizado ${esc(hace(DATA.generado))}<br>próxima ${proxima().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`}
+  if(DATA&&!DATA.generado&&!DEMO){$('stat').textContent='Esperando la primera búsqueda'}else if(DATA){$('stat').innerHTML=DEMO?'Modo ejemplo<br><a href="./" style="color:#fff">Salir</a>':`Actualizado ${esc(hace(DATA.generado))}<br>${proxima()?'próxima '+proxima().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'búsqueda manual'}`}
   const best=sbs[0];
   $('hero').innerHTML=sbs.length
     ?`<div class="k">${DEMO?'Ejemplo para practicar':'Oportunidades ahora'}</div><div class="v">${sbs.length===1?'1 surebet':sbs.length+' surebets'}</div><div class="s">La mejor: <b>+${pct(best.ben)}</b> · ${esc(best.ev.local)} vs ${esc(best.ev.visitante)}</div>`
@@ -332,11 +333,15 @@ function renderOps(sbs){
       <div class="legs">${x.legs.map((l,k)=>`<div class="leg"><div class="av" style="background:${CASAS[l.casa].c}">${esc(ini(CASAS[l.casa].n))}</div><div><b>${esc(l.lab)}</b><div class="xs mute">${esc(CASAS[l.casa].n)} · apuesta ${eur0(P.s[k])}</div></div><div class="q">${q(l.cuota)}</div></div>`).join('')}</div>
       ${viejo?`<div class="note w">Datos de ${esc(hace(DATA.generado))}: es probable que alguna cuota haya cambiado. La guía te pedirá comprobarlas.</div>`:''}
       <button class="p w" data-i="${i}">Empezar · ${x.legs.length} pasos →</button>
+      ${DEMO?'':`<button class="o w" data-d="${i}" style="margin-top:8px">No me interesa, quitarla</button>`}
     </article>`}).join('');
   if(!sbs.length&&DATA)h+=`<div class="card empty"><svg width="84" height="84" viewBox="0 0 84 84" fill="none"><circle cx="42" cy="42" r="40" fill="var(--soft)"/><path d="M24 52l12-12 9 9 15-17" stroke="var(--blue)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h3>Ahora mismo no hay surebets</h3><p class="sm mute">Es lo normal: aparecen de vez en cuando y duran poco. Si tienes ntfy, te sonará el móvil cuando salga una.</p>${DEMO?'':'<button class="o" id="bDemo2">Ver un ejemplo para practicar</button>'}</div>`;
+    <h3>Ahora mismo no hay surebets</h3><p class="sm mute">Es lo normal: aparecen de vez en cuando y duran poco. Pulsa «Buscar ahora» cuando tengas un rato para apostar.</p>${DEMO?'':'<button class="o" id="bDemo2">Ver un ejemplo para practicar</button>'}</div>`;
   $('tOps').innerHTML=h;
   for(const b of $('tOps').querySelectorAll('button[data-i]'))b.addEventListener('click',()=>abrir(sbs[+b.dataset.i]));
+  for(const b of $('tOps').querySelectorAll('button[data-d]'))b.addEventListener('click',()=>{const x=sbs[+b.dataset.d];const l=LS.get('descartadas',[]).filter(d=>new Date(d.fin)>Date.now());l.push({k:x.ev.id+'|'+x.m.tipo+'|'+x.m.linea,fin:x.ev.inicio,n:x.ev.local+' vs '+x.ev.visitante});LS.set('descartadas',l);toast('Quitada. No volverá a salir.',3000);render()});
+  const nd=LS.get('descartadas',[]).filter(d=>new Date(d.fin)>Date.now()).length;
+  if(nd&&!DEMO){$('tOps').insertAdjacentHTML('beforeend',`<p class="xs mute" style="text-align:center;margin:14px 0">${nd} ${nd===1?'quitada':'quitadas'} por ti · <a href="#" id="bRest">volver a mostrarlas</a></p>`);$('bRest').addEventListener('click',e=>{e.preventDefault();LS.set('descartadas',[]);render()})}
   const d2=$('bDemo2');if(d2)d2.addEventListener('click',cargarDemo);
 }
 function renderHist(){
@@ -368,11 +373,18 @@ async function lanzar(config){
   toast(config?'Guardando ajustes…':'Pidiendo búsqueda…');
   try{
     const r=await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/buscar.yml/dispatches`,{method:'POST',headers:{Authorization:'Bearer '+tk,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:JSON.stringify({ref:'main',inputs:{config:config?JSON.stringify(config):''}})});
-    if(r.status===204){LS.set('busq_ts',Date.now());esperar(config);return}
+    if(r.status===204){if(!config)LS.set('busq_ts',Date.now());esperar(config);return}
     toast(r.status===401?'La llave no es válida o ha caducado. Crea otra en Ajustes.':r.status===403||r.status===404?'La llave no tiene permiso sobre radar-cuotas. Revisa que marcaste ese repositorio y «Actions: Read and write».':'GitHub respondió con un error ('+r.status+'). Inténtalo de nuevo.',8000);
   }catch{toast('Sin conexión. Inténtalo de nuevo.',6000)}
 }
 async function esperar(config){
+  if(config){const t0=Date.now(),b=$('cfgSave');b.disabled=true;b.textContent='Guardando…';toast('Guardando ajustes… tarda 1 o 2 minutos.',6000);
+    const igual=x=>JSON.stringify(x.deportes)===JSON.stringify(config.deportes)&&+x.veces_dia===config.veces_dia&&+x.hora_inicio===config.hora_inicio&&+x.hora_fin===config.hora_fin&&JSON.stringify(x.mercados)===JSON.stringify(config.mercados);
+    const tk=async()=>{let n=null;try{n=await leerRepo('docs/config.json')}catch{}
+      if(n&&igual(n)){CFG={...CFG,...n};b.textContent='Guardado ✓';render();toast('Ajustes guardados ✓',4000);renderCfg();setTimeout(()=>{b.textContent='Guardar cambios';cfgCoste()},4000);return}
+      if(Date.now()-t0>5*6e4){b.disabled=false;b.textContent='Guardar cambios';toast('No se han podido guardar. Inténtalo otra vez.',7000);return}
+      setTimeout(tk,10000)};
+    setTimeout(tk,15000);return}
   const antes=DATA&&DATA.generado,t0=Date.now();
   toast((config?'Ajustes enviados. ':'')+'Buscando oportunidades… tarda 1 o 2 minutos.');
   const tick=async()=>{
@@ -407,8 +419,15 @@ function leerCfg(){return{deportes:[...document.querySelectorAll('input[name=cde
 function cfgCoste(){
   const c=leerCfg(),hs=horasDe(c),mes=coste(c)*hs.length*30;
   $('cfgHoras').innerHTML=c.hora_fin<c.hora_inicio?'<b style="color:var(--red)">La hora final debe ser posterior a la inicial.</b>':`Buscará a las <b>${hs.map(h=>String(h).padStart(2,'0')+':00').join(', ')}</b>.`;
-  const el=$('cfgCoste');el.className='note '+(mes>470?'r':mes>380?'w':'g');
-  el.innerHTML=`${expandir(c.deportes).length} competiciones con partidos. Cada búsqueda gasta <b>${coste(c)} créditos</b>. Al mes: unos <b>${mes}</b> de 500 gratuitos.`+(mes>470?' Es demasiado: quita deportes o busca menos veces.':mes>380?' Queda poco margen para «Buscar ahora».':'')+opInfo()+`<br><span class="xs">Con ${hs.length} ${hs.length===1?'búsqueda':'búsquedas'} al día caben unas <b>${Math.max(1,Math.floor(450/(hs.length*30*c.mercados.length)))}</b> competiciones.</span>`;
+  $('cfgHorario').style.display=hs.length?'grid':'none';
+  if(!hs.length)$('cfgHoras').innerHTML='Solo buscará cuando pulses <b>«Buscar ahora»</b>.';
+  const el=$('cfgCoste'),cb=coste(c),ok=DATA&&DATA.creditos!=null&&!isNaN(+DATA.creditos)?+DATA.creditos:null,o=DATA&&DATA.oddspapi,op=o&&typeof o.restantes==='number'?o.restantes:null,oc=o&&o.coste||9;
+  const quedan=Math.min(ok!=null?Math.floor(ok/Math.max(1,cb)):999,op!=null?Math.floor(op/oc):999);
+  el.className='note '+(quedan<10||mes>470?'r':quedan<25||mes>380?'w':'g');
+  el.innerHTML=`<b>${expandir(c.deportes).length} competiciones</b> · cada búsqueda gasta:
+    <div class="cst"><span>The Odds API</span><b>${cb} de ${ok??500} que quedan</b><span>OddsPapi (bet365, bwin…)</span><b>~${oc} de ${op??250} que quedan</b></div>
+    ${quedan<999?`Te da para <b>unas ${quedan} búsquedas</b> más este mes.`:''}${hs.length?` La automática usa unas ${hs.length*30} al mes${mes>470?': <b>demasiado</b>, quita deportes o búsquedas.':'.'}`:''}
+    <div class="xs mute" style="margin-top:4px">Los contadores vuelven a empezar el día 1.</div>`;
   $('cfgSave').disabled=!c.deportes.length||c.hora_fin<c.hora_inicio;
 }
 $('cfgCard').addEventListener('change',e=>{e.stopPropagation();if(e.target.name==='cdep'&&e.target.value.endsWith('*')){const keep=leerCfg();CFG={...CFG,...keep};renderCfg()}else cfgCoste()});
@@ -416,7 +435,7 @@ $('cfgSave').addEventListener('click',()=>lanzar(leerCfg()));
 function renderTk(){
   const tk=TK();$('tkEstado').hidden=!tk;$('tkEstado').textContent=tk?'Llave guardada en este móvil: los cambios son inmediatos.':'';
   $('tkPasos').hidden=!!tk;$('tkCrear').hidden=!!tk;$('tkInput').hidden=!!tk;$('tkGuardar').hidden=!!tk;$('tkBorrar').hidden=!tk;
-  $('cfgNota').textContent=tk?'Se aplica al momento y se hace una búsqueda (1 o 2 minutos).':'Sin llave, se abrirá GitHub con los cambios escritos y tendrás que pulsar «Create». Con la llave de arriba es inmediato.';
+  $('cfgNota').textContent=tk?'Se guarda en 1 o 2 minutos y sirve para los dos móviles.':'Sin llave, se abrirá GitHub con los cambios escritos y tendrás que pulsar «Create». Con la llave de arriba es inmediato.';
 }
 $('tkCrear').href='https://github.com/settings/personal-access-tokens/new?name='+encodeURIComponent('Radar movil '+Math.random().toString(36).slice(2,7))+'&description='+encodeURIComponent('Lanza busquedas de radar-cuotas desde el movil')+'&target_name='+REPO.split('/')[0]+'&expires_in=366&actions=write';
 $('tkGuardar').addEventListener('click',async()=>{
@@ -494,10 +513,13 @@ function cargarDemo(){
     {id:'d2',deporte:'Ejemplo · basketball',local:'Lobos',visitante:'Halcones',inicio:t,mercados:[mk({betsson:{Lobos:2.12,Halcones:1.8},codere_it:{Lobos:1.85,Halcones:2.04}})]}]};
   irTab('tOps');
 }
+async function leerRepo(ruta){const tk=TK();
+  if(tk){const r=await fetch(`https://api.github.com/repos/${REPO}/contents/${ruta}?ref=main&t=${Date.now()}`,{headers:{Authorization:'Bearer '+tk,Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)return r.json()}
+  const r=await fetch(ruta.replace(/^docs\//,'')+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return r.json()}
 async function cargar(){
   try{const r=await fetch('deportes.json?t='+Date.now(),{cache:'no-store'});if(r.ok)ACT=await r.json()}catch{}
-  try{const r=await fetch('config.json?t='+Date.now(),{cache:'no-store'});if(r.ok)CFG={...CFG,...await r.json()}}catch{}
-  try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;DATA=await r.json();DEMO=false}
+  try{CFG={...CFG,...await leerRepo('docs/config.json')}}catch{}
+  try{DATA=await leerRepo('docs/data.json');DEMO=false}
   catch{if(!DATA){$('stat').textContent='Sin conexión';}}
   if(DATA&&!(DATA.eventos||[]).length&&!DATA.generado){$('stat').textContent='Esperando la primera búsqueda'}
   if(ESPERA&&DATA&&new Date(DATA.generado).getTime()>=ESPERA.g-1000)ESPERA=null;

@@ -52,6 +52,8 @@ def cargar_config():
 def horas_busqueda(c):
     """Horas (hora de España) en que toca buscar, repartidas entre inicio y fin."""
     v, a, b = int(c["veces_dia"]), int(c["hora_inicio"]), int(c["hora_fin"])
+    if v <= 0:
+        return []
     if v <= 1 or b <= a:
         return [a]
     return sorted({a + round(i * (b - a) / (v - 1)) for i in range(v)})
@@ -222,7 +224,8 @@ def main():
     sbs = detectar(eventos, ahora)
     avisadas_antes = set(previo.get("avisadas", []))
     nuevas = [s for s in sbs if s["clave"] not in avisadas_antes and s["beneficio"] >= BENEFICIO_MIN_AVISO]
-    avisar(nuevas, ahora.isoformat().replace("+00:00", "Z"))
+    if not forzar:  # «Buscar ahora»: ya estás mirando la app, no hace falta aviso
+        avisar(nuevas, ahora.isoformat().replace("+00:00", "Z"))
 
     salida = {
         "generado": ahora.isoformat().replace("+00:00", "Z"),

@@ -45,6 +45,7 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body || inputs.config }}
         run: echo "msg=$(python scripts/aplicar_ajustes.py 2>&1)" >> "$GITHUB_OUTPUT"
       - name: Buscar cuotas
+        if: github.event_name != 'workflow_dispatch' || inputs.config == ''
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
