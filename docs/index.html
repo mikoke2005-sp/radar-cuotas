@@ -239,7 +239,7 @@ function plan(G){
 function render(){
   const sbs=DATA?detectar(DATA):[];
   // estado
-  if(DATA){$('stat').innerHTML=DEMO?'Modo ejemplo<br><a href="./" style="color:#fff">Salir</a>':`Actualizado ${esc(hace(DATA.generado))}<br>próxima ${proxima().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`}
+  if(DATA&&!DATA.generado&&!DEMO){$('stat').textContent='Esperando la primera búsqueda'}else if(DATA){$('stat').innerHTML=DEMO?'Modo ejemplo<br><a href="./" style="color:#fff">Salir</a>':`Actualizado ${esc(hace(DATA.generado))}<br>próxima ${proxima().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`}
   const best=sbs[0];
   $('hero').innerHTML=sbs.length
     ?`<div class="k">${DEMO?'Ejemplo para practicar':'Oportunidades ahora'}</div><div class="v">${sbs.length===1?'1 surebet':sbs.length+' surebets'}</div><div class="s">La mejor: <b>+${pct(best.ben)}</b> · ${esc(best.ev.local)} vs ${esc(best.ev.visitante)}</div>`
