@@ -35,6 +35,7 @@ ANTIGUEDAD_MAX_MIN = 30
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SALIDA = os.path.join(RAIZ, "docs", "data.json")
 F_CONFIG = os.path.join(RAIZ, "docs", "config.json")
+F_DEPORTES = os.path.join(RAIZ, "docs", "deportes.json")
 CONFIG_DEF = {"deportes": DEPORTES, "veces_dia": 3, "hora_inicio": 9, "hora_fin": 21, "mercados": ["h2h"]}
 
 
@@ -137,10 +138,34 @@ def avisar(nuevas):
         print("No se pudo enviar el aviso:", e)
 
 
+def deportes_activos(clave):
+    """Lista gratuita de deportes con partidos ahora (no gasta créditos). Se guarda para la app."""
+    datos, _ = pedir(f"https://api.the-odds-api.com/v4/sports?{urllib.parse.urlencode({'apiKey': clave})}")
+    lista = [{"key": d["key"], "title": d["title"], "group": d.get("group", "")}
+             for d in datos if d.get("active") and not d.get("has_outrights")]
+    with open(F_DEPORTES, "w", encoding="utf-8") as f:
+        json.dump(lista, f, ensure_ascii=False, separators=(",", ":"))
+    return [d["key"] for d in lista]
+
+
+def expandir(pedidos, activos):
+    """Convierte 'tennis_*' en todas las competiciones activas de tenis y quita las inactivas."""
+    out = []
+    for k in pedidos:
+        if k.endswith("*"):
+            out += [a for a in activos if a.startswith(k[:-1])]
+        elif k in activos:
+            out.append(k)
+    return list(dict.fromkeys(out))
+
+
 def main():
     clave = os.environ.get("ODDS_API_KEY", "").strip()
     if not clave:
         print("Falta el secreto ODDS_API_KEY: no se busca nada todavía.")
+        return
+    if "--solo-deportes" in sys.argv:
+        print(f"{len(deportes_activos(clave))} competiciones activas guardadas en docs/deportes.json")
         return
     ahora = datetime.now(timezone.utc)
     c = cargar_config()
@@ -161,9 +186,16 @@ def main():
     if not forzar and gen_prev and (ahora - gen_prev).total_seconds() < 50 * 60:
         print("Ya se buscó hace menos de una hora")
         return
+    try:
+        activos = deportes_activos(clave)
+    except (urllib.error.URLError, ValueError) as e:
+        print("No se pudo leer la lista de deportes:", e)
+        activos = [k for k in c["deportes"] if not k.endswith("*")]
+    lista = expandir(c["deportes"], activos)
+    print(f"Deportes a consultar ({len(lista)}): {lista}")
     params = urllib.parse.urlencode({"apiKey": clave, "markets": ",".join(c["mercados"]), "oddsFormat": "decimal",
                                      "dateFormat": "iso", "bookmakers": ",".join(CASAS)})
-    for dep in c["deportes"]:
+    for dep in lista:
         try:
             datos, cab = pedir(f"https://api.the-odds-api.com/v4/sports/{dep}/odds?{params}")
             eventos += [compactar(e) for e in datos]
@@ -180,7 +212,7 @@ def main():
 
     salida = {
         "generado": ahora.isoformat().replace("+00:00", "Z"),
-        "creditos": creditos, "errores": errores, "casas": CASAS,
+        "creditos": creditos, "errores": errores, "casas": CASAS, "consultados": lista,
         "avisadas": [s["clave"] for s in sbs], "eventos": eventos,
     }
     os.makedirs(os.path.dirname(SALIDA), exist_ok=True)

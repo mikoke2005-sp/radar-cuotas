@@ -222,7 +222,12 @@ const REPO=(()=>{const o=location.hostname.endsWith('.github.io')?location.hostn
 let CFG={deportes:['soccer_spain_la_liga','soccer_epl','soccer_uefa_champs_league','basketball_euroleague'],veces_dia:3,hora_inicio:9,hora_fin:21,mercados:['h2h']};
 function horasDe(c){const v=+c.veces_dia,a=+c.hora_inicio,b=+c.hora_fin;if(v<=1||b<=a)return[a];return[...new Set(Array.from({length:v},(_,i)=>a+Math.round(i*(b-a)/(v-1))))].sort((x,y)=>x-y)}
 const horaES=d=>+new Intl.DateTimeFormat('es-ES',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Madrid'}).format(d);
-const coste=c=>c.deportes.length*c.mercados.length;
+let ACT=null;
+const GRUPOS={Soccer:'Fútbol',Basketball:'Baloncesto',Tennis:'Tenis','American Football':'Fútbol americano','Ice Hockey':'Hockey hielo','Mixed Martial Arts':'MMA',Boxing:'Boxeo',Baseball:'Béisbol','Rugby League':'Rugby League','Rugby Union':'Rugby Union',Cricket:'Críquet','Aussie Rules':'Fútbol australiano',Handball:'Balonmano',Lacrosse:'Lacrosse',Volleyball:'Voleibol',Golf:'Golf',Politics:'Política'};
+const ORDEN_G=['Soccer','Basketball','Tennis','Handball','Volleyball','Ice Hockey','American Football','Baseball','Mixed Martial Arts','Boxing','Rugby Union','Rugby League'];
+const activos=()=>ACT?ACT.map(d=>d.key):Object.keys(DEPORTES);
+function expandir(lst){const a=activos(),o=[];for(const k of lst){if(k.endsWith('*'))o.push(...a.filter(x=>x.startsWith(k.slice(0,-1))));else if(a.includes(k))o.push(k)}return[...new Set(o)]}
+const coste=c=>expandir(c.deportes).length*c.mercados.length;
 function abrirIssue(t,b){window.open(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`,'_blank','noopener')}
 
 /* ======================= utilidades ======================= */
@@ -361,22 +366,33 @@ async function esperar(config){
 }
 function buscarAhora(){lanzar(null)}
 function renderCfg(){
-  const c=CFG,todos={...DEPORTES};for(const d of c.deportes)if(!todos[d])todos[d]=d;
-  $('cfgDep').innerHTML=Object.entries(todos).map(([k,n])=>`<label class="tog"><span class="nm">${esc(n)}</span><input type="checkbox" name="cdep" value="${esc(k)}"${c.deportes.includes(k)?' checked':''}></label>`).join('');
+  const c=CFG,lista=ACT||Object.entries(DEPORTES).map(([key,title])=>({key,title,group:key.startsWith('basketball')?'Basketball':'Soccer'}));
+  const g={};for(const d of lista)(g[d.group]=g[d.group]||[]).push(d);
+  const gs=Object.keys(g).sort((a,b)=>((ORDEN_G.indexOf(a)+1)||99)-((ORDEN_G.indexOf(b)+1)||99)||a.localeCompare(b));
+  const sinPartidos=c.deportes.filter(k=>!k.endsWith('*')&&!lista.some(d=>d.key===k));
+  let h=gs.map(gr=>{
+    const items=g[gr].sort((a,b)=>(DEPORTES[b.key]?1:0)-(DEPORTES[a.key]?1:0)||a.title.localeCompare(b.title));
+    const pref=items[0].key.split('_')[0]+'_*';const todo=c.deportes.includes(pref);
+    const marc=todo?items.length:items.filter(d=>c.deportes.includes(d.key)).length;
+    return `<details${marc?' open':''}><summary>${esc(GRUPOS[gr]||gr)} <span class="xs mute" style="margin-left:6px">${marc?marc+' de '+items.length+' elegidas':items.length+' con partidos'}</span></summary>
+      ${items.length>1?`<label class="tog"><span class="nm"><b>Todas las de ${esc((GRUPOS[gr]||gr).toLowerCase())}</b><br><span class="xs mute">Incluye las nuevas que vayan apareciendo · ${items.length} créditos por búsqueda ahora</span></span><input type="checkbox" name="cdep" value="${esc(pref)}"${todo?' checked':''}></label>`:''}
+      ${items.map(d=>`<label class="tog"><span class="nm">${esc(DEPORTES[d.key]||d.title)}</span><input type="checkbox" name="cdep" value="${esc(d.key)}"${todo||c.deportes.includes(d.key)?' checked':''}${todo?' disabled':''}></label>`).join('')}</details>`}).join('');
+  if(sinPartidos.length)h+=`<details><summary>Sin partidos ahora</summary>${sinPartidos.map(k=>`<label class="tog"><span class="nm">${esc(DEPORTES[k]||k)}<br><span class="xs mute">Fuera de temporada: no gasta créditos</span></span><input type="checkbox" name="cdep" value="${esc(k)}" checked></label>`).join('')}</details>`;
+  $('cfgDep').innerHTML=(ACT?'':'<p class="xs mute">La lista completa aparecerá tras la próxima búsqueda.</p>')+h;
   const opts=Array.from({length:24},(_,h)=>`<option value="${h}">${String(h).padStart(2,'0')}:00</option>`).join('');
   $('cfgIni').innerHTML=opts;$('cfgFin').innerHTML=opts;
   $('cfgVeces').value=String(c.veces_dia);$('cfgIni').value=String(c.hora_inicio);$('cfgFin').value=String(c.hora_fin);$('cfgTot').checked=c.mercados.includes('totals');
   cfgCoste();
 }
-function leerCfg(){return{deportes:[...document.querySelectorAll('input[name=cdep]:checked')].map(e=>e.value),veces_dia:+$('cfgVeces').value,hora_inicio:+$('cfgIni').value,hora_fin:+$('cfgFin').value,mercados:$('cfgTot').checked?['h2h','totals']:['h2h']}}
+function leerCfg(){return{deportes:[...document.querySelectorAll('input[name=cdep]:checked:not(:disabled)')].map(e=>e.value),veces_dia:+$('cfgVeces').value,hora_inicio:+$('cfgIni').value,hora_fin:+$('cfgFin').value,mercados:$('cfgTot').checked?['h2h','totals']:['h2h']}}
 function cfgCoste(){
   const c=leerCfg(),hs=horasDe(c),mes=coste(c)*hs.length*30;
   $('cfgHoras').innerHTML=c.hora_fin<c.hora_inicio?'<b style="color:var(--red)">La hora final debe ser posterior a la inicial.</b>':`Buscará a las <b>${hs.map(h=>String(h).padStart(2,'0')+':00').join(', ')}</b>.`;
   const el=$('cfgCoste');el.className='note '+(mes>470?'r':mes>380?'w':'g');
-  el.innerHTML=`Cada búsqueda gasta <b>${coste(c)} créditos</b>. Al mes: unos <b>${mes}</b> de 500 gratuitos.`+(mes>470?' Es demasiado: quita deportes o busca menos veces.':mes>380?' Queda poco margen para «Buscar ahora».':'');
+  el.innerHTML=`${expandir(c.deportes).length} competiciones con partidos. Cada búsqueda gasta <b>${coste(c)} créditos</b>. Al mes: unos <b>${mes}</b> de 500 gratuitos.`+(mes>470?' Es demasiado: quita deportes o busca menos veces.':mes>380?' Queda poco margen para «Buscar ahora».':'')+`<br><span class="xs">Con ${hs.length} ${hs.length===1?'búsqueda':'búsquedas'} al día caben unas <b>${Math.max(1,Math.floor(450/(hs.length*30*c.mercados.length)))}</b> competiciones.</span>`;
   $('cfgSave').disabled=!c.deportes.length||c.hora_fin<c.hora_inicio;
 }
-$('cfgCard').addEventListener('change',e=>{e.stopPropagation();cfgCoste()});
+$('cfgCard').addEventListener('change',e=>{e.stopPropagation();if(e.target.name==='cdep'&&e.target.value.endsWith('*')){const keep=leerCfg();CFG={...CFG,...keep};renderCfg()}else cfgCoste()});
 $('cfgSave').addEventListener('click',()=>lanzar(leerCfg()));
 function renderTk(){
   const tk=TK();$('tkEstado').hidden=!tk;$('tkEstado').textContent=tk?'Llave guardada en este móvil: los cambios son inmediatos.':'';
@@ -460,6 +476,7 @@ function cargarDemo(){
   irTab('tOps');
 }
 async function cargar(){
+  try{const r=await fetch('deportes.json?t='+Date.now(),{cache:'no-store'});if(r.ok)ACT=await r.json()}catch{}
   try{const r=await fetch('config.json?t='+Date.now(),{cache:'no-store'});if(r.ok)CFG={...CFG,...await r.json()}}catch{}
   try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;DATA=await r.json();DEMO=false}
   catch{if(!DATA){$('stat').textContent='Sin conexión';}}

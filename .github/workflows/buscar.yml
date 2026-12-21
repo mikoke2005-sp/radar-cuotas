@@ -45,20 +45,23 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body || inputs.config }}
         run: echo "msg=$(python scripts/aplicar_ajustes.py 2>&1)" >> "$GITHUB_OUTPUT"
       - name: Buscar cuotas
-        if: github.event_name != 'push'
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then python scripts/buscar.py; else python scripts/buscar.py --forzar; fi
+          case "${{ github.event_name }}" in
+            schedule) python scripts/buscar.py ;;
+            push) python scripts/buscar.py --solo-deportes ;;
+            *) python scripts/buscar.py --forzar ;;
+          esac
       - name: Guardar datos
         id: guardar
-        if: github.event_name != 'push'
         run: |
           git config user.name "surebets-bot"
           git config user.email "surebets-bot@users.noreply.github.com"
           git add docs/data.json docs/config.json
+          if [ -f docs/deportes.json ]; then git add docs/deportes.json; fi
           if git commit -m "Actualizar cuotas"; then git push && echo "cambios=si" >> "$GITHUB_OUTPUT"; else echo "Sin cambios"; fi
       - name: Responder y cerrar la petición
         if: github.event_name == 'issues'
