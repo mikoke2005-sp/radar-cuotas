@@ -186,6 +186,41 @@ def _equipos(cli, cache, sport_id):
     return cache[k]
 
 
+def _numeros(o, ruta=""):
+    """Todos los números de la respuesta, con su ruta de claves en minúsculas."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from _numeros(v, f"{ruta}.{k}".lower())
+    elif isinstance(o, list):
+        for v in o:
+            yield from _numeros(v, ruta)
+    elif isinstance(o, (int, float)) and not isinstance(o, bool):
+        yield ruta, o
+
+
+def _restantes(cuenta):
+    nums = [(r, v) for r, v in _numeros(cuenta) if "bookmakers" not in r]
+    for r, v in nums:
+        if "remaining" in r or "left" in r:
+            return int(v)
+    limite = next((v for r, v in nums if "limit" in r or "quota" in r), None)
+    usadas = next((v for r, v in nums if any(x in r for x in ("count", "used", "usage"))), None)
+    if limite is not None and usadas is not None:
+        return int(limite - usadas)
+    return None
+
+
+def _forma(o, prof=0):
+    """Estructura sin valores de texto (para el registro, sin datos sensibles)."""
+    if prof > 3:
+        return "…"
+    if isinstance(o, dict):
+        return {k: _forma(v, prof + 1) for k, v in list(o.items())[:15] if k != "bookmakers"}
+    if isinstance(o, list):
+        return [_forma(o[0], prof + 1)] if o else []
+    return o if isinstance(o, (int, float)) else type(o).__name__
+
+
 def buscar(clave, deportes, forzar=False):
     """Devuelve (eventos, info). Los eventos tienen el mismo formato que los de The Odds API."""
     cli = Cliente(clave)
@@ -204,8 +239,9 @@ def buscar(clave, deportes, forzar=False):
             permitidas |= set(bk)
         elif isinstance(bk, list):
             permitidas |= {b if isinstance(b, str) else b.get("slug") for b in bk}
-    limite, usadas = cuenta.get("request_limit"), cuenta.get("request_count")
-    restantes = (limite - usadas) if isinstance(limite, int) and isinstance(usadas, int) else None
+    restantes = _restantes(cuenta)
+    if restantes is None:
+        print("OddsPapi /account sin contador reconocible:", _forma(cuenta))
     info["restantes"] = restantes
     casas = [c for c in CASAS_PREFERIDAS if not permitidas or c in permitidas][:MAX_CASAS]
     info["casas"] = casas
