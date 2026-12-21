@@ -142,7 +142,7 @@ details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;fo
       <div id="tkEstado" class="note g" hidden></div>
       <ol class="sm" style="padding-left:20px;margin:8px 0" id="tkPasos">
         <li>Pulsa <b>Crear llave</b>. Se abre GitHub con todo rellenado.</li>
-        <li>En «Repository access» elige <b>Only select repositories</b> y marca <b>radar-cuotas</b>. En «Expiration» puedes poner 1 año.</li>
+        <li>En «Repository access» elige <b>Only select repositories</b> y marca <b>radar-cuotas</b>. Lo demás ya viene puesto (permiso «Actions» y caducidad de 1 año).</li>
         <li>Pulsa <b>Generate token</b>, copia la llave (empieza por github_pat_) y pégala aquí abajo.</li>
       </ol>
       <a class="btn o w" id="tkCrear" target="_blank" rel="noopener">Crear llave en GitHub ↗</a>
@@ -383,12 +383,12 @@ function renderTk(){
   $('tkPasos').hidden=!!tk;$('tkCrear').hidden=!!tk;$('tkInput').hidden=!!tk;$('tkGuardar').hidden=!!tk;$('tkBorrar').hidden=!tk;
   $('cfgNota').textContent=tk?'Se aplica al momento y se hace una búsqueda (1 o 2 minutos).':'Sin llave, se abrirá GitHub con los cambios escritos y tendrás que pulsar «Create». Con la llave de arriba es inmediato.';
 }
-$('tkCrear').href='https://github.com/settings/personal-access-tokens/new?name='+encodeURIComponent('Radar de cuotas '+new Date().toLocaleDateString('es-ES'))+'&description='+encodeURIComponent('Lanza búsquedas de radar-cuotas desde el móvil')+'&actions=write';
+$('tkCrear').href='https://github.com/settings/personal-access-tokens/new?name='+encodeURIComponent('Radar movil '+Math.random().toString(36).slice(2,7))+'&description='+encodeURIComponent('Lanza busquedas de radar-cuotas desde el movil')+'&target_name='+REPO.split('/')[0]+'&expires_in=366&actions=write';
 $('tkGuardar').addEventListener('click',async()=>{
-  const v=$('tkInput').value.trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('Eso no parece una llave de GitHub (empieza por github_pat_).',5000);return}
+  const v=$('tkInput').value.replace(/\s+/g,'');if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('Eso no parece una llave de GitHub: debe empezar por github_pat_. Cópiala entera con el botón de copiar de GitHub.',7000);return}
   toast('Comprobando la llave…');
   try{const r=await fetch(`https://api.github.com/repos/${REPO}/actions/workflows`,{headers:{Authorization:'Bearer '+v,Accept:'application/vnd.github+json'}});
-    if(!r.ok){toast('La llave no tiene acceso a radar-cuotas. Revisa el paso 2.',6000);return}}catch{toast('Sin conexión.',5000);return}
+    if(!r.ok){toast(r.status===401?'GitHub no reconoce la llave (error 401). Cópiala de nuevo, entera.':'La llave no tiene permiso de «Actions» sobre radar-cuotas (error '+r.status+'). Créala otra vez con el botón de arriba y marca radar-cuotas.',9000);return}}catch{toast('Sin conexión.',5000);return}
   LS.set('gh_token',v);$('tkInput').value='';renderTk();toast('Llave guardada. Ya puedes cambiar ajustes y buscar al instante.',5000);
 });
 $('tkBorrar').addEventListener('click',()=>{LS.set('gh_token','');renderTk()});
