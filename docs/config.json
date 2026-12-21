@@ -1,15 +1,22 @@
 {
   "deportes": [
+    "soccer_germany_bundesliga",
+    "soccer_epl",
     "soccer_spain_la_liga",
     "soccer_spain_segunda_division",
-    "soccer_epl",
+    "soccer_france_ligue_one",
+    "soccer_portugal_primeira_liga",
     "soccer_italy_serie_a",
-    "soccer_germany_bundesliga",
+    "soccer_efl_champ",
     "basketball_euroleague",
-    "basketball_nba"
+    "basketball_nba",
+    "basketball_ncaab",
+    "icehockey_nhl",
+    "americanfootball_ncaaf",
+    "americanfootball_nfl"
   ],
   "veces_dia": 1,
-  "hora_inicio": 9,
+  "hora_inicio": 14,
   "hora_fin": 21,
   "mercados": [
     "h2h",
