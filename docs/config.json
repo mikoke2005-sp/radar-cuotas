@@ -1,11 +1,14 @@
 {
   "deportes": [
     "soccer_spain_la_liga",
+    "soccer_spain_segunda_division",
     "soccer_epl",
-    "soccer_uefa_champs_league",
-    "basketball_euroleague"
+    "soccer_italy_serie_a",
+    "soccer_germany_bundesliga",
+    "basketball_euroleague",
+    "basketball_nba"
   ],
-  "veces_dia": 3,
+  "veces_dia": 1,
   "hora_inicio": 9,
   "hora_fin": 21,
   "mercados": [
