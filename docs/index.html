@@ -96,6 +96,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:9px 4px;b
 .tog .nm{flex:1}
 details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .sec{margin:22px 4px 8px;font-size:13px;font-weight:700;color:var(--mute)}
+#toast{position:fixed;left:12px;right:12px;top:calc(12px + var(--safe-t));z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;font-weight:600;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);max-width:700px;margin:0 auto}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:no-preference){.card,.steps li{animation:up .35s ease-out both}@keyframes up{from{opacity:0;transform:translateY(8px)}}}
 </style>
@@ -135,6 +136,20 @@ details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;fo
         <label class="sm">Beneficio mínimo (%)<input id="ajMin" type="number" inputmode="decimal" min="0" step="0.1"></label>
       </div>
     </div>
+    <div class="card" style="margin-top:14px" id="tkCard">
+      <h3>Cambios al instante</h3>
+      <p class="sm" style="margin:4px 0 8px">Para que «Guardar cambios» y «Buscar ahora» funcionen directamente desde la app, guarda una <b>llave de GitHub</b> en este móvil. Solo hay que hacerlo una vez.</p>
+      <div id="tkEstado" class="note g" hidden></div>
+      <ol class="sm" style="padding-left:20px;margin:8px 0" id="tkPasos">
+        <li>Pulsa <b>Crear llave</b>. Se abre GitHub con todo rellenado.</li>
+        <li>En «Repository access» elige <b>Only select repositories</b> y marca <b>radar-cuotas</b>. En «Expiration» puedes poner 1 año.</li>
+        <li>Pulsa <b>Generate token</b>, copia la llave (empieza por github_pat_) y pégala aquí abajo.</li>
+      </ol>
+      <a class="btn o w" id="tkCrear" target="_blank" rel="noopener">Crear llave en GitHub ↗</a>
+      <input id="tkInput" type="password" autocomplete="off" placeholder="Pega aquí la llave" style="margin-top:10px">
+      <div style="display:flex;gap:10px;margin-top:10px"><button class="b" id="tkGuardar" style="flex:1">Guardar llave</button><button class="o" id="tkBorrar" hidden>Quitar</button></div>
+      <p class="xs mute" style="margin:8px 0 0">La llave solo puede lanzar búsquedas en radar-cuotas y se guarda únicamente en este móvil. Para el móvil de tu hijo, haz lo mismo allí.</p>
+    </div>
     <div class="card" style="margin-top:14px" id="cfgCard">
       <h3>Búsqueda automática</h3>
       <p class="sm mute" style="margin:4px 0 0">Común para los dos móviles. Cambiarla necesita tu cuenta de GitHub.</p>
@@ -152,7 +167,7 @@ details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;fo
       <p id="cfgHoras" class="sm" style="margin:12px 0 0"></p>
       <div id="cfgCoste" class="note g" style="margin-top:10px"></div>
       <button class="b w" id="cfgSave" style="margin-top:14px">Guardar cambios</button>
-      <p class="xs mute" style="margin:8px 0 0">Se abrirá GitHub con los cambios ya escritos: pulsa «Create» o «Submit new issue». En 1 o 2 minutos se aplican y se hace una búsqueda.</p>
+      <p class="xs mute" style="margin:8px 0 0" id="cfgNota"></p>
     </div>
     <div class="card" style="margin-top:14px">
       <h3>Avisos en el móvil</h3>
@@ -180,6 +195,7 @@ details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;fo
 </nav>
 
 <div id="guia" hidden></div>
+<div id="toast" hidden></div>
 
 <script>
 {
@@ -312,14 +328,38 @@ function renderAj(){
 }
 $('tAj').addEventListener('change',()=>{A={casas:[...$('ajCasas').querySelectorAll('input:checked')].map(e=>e.value),importe:Math.max(5,+$('ajImp').value||100),redondeo:+$('ajRed').value,min:Math.max(0,+$('ajMin').value||0)};LS.set('ajustes',A);render()});
 
-function irTab(t){tab=t;for(const s of ['tOps','tHist','tAj'])$(s).hidden=s!==t;for(const b of document.querySelectorAll('nav button')){if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}if(t==='tAj'){renderAj();renderCfg()}render();scrollTo(0,0)}
+function irTab(t){tab=t;for(const s of ['tOps','tHist','tAj'])$(s).hidden=s!==t;for(const b of document.querySelectorAll('nav button')){if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}if(t==='tAj'){renderAj();renderCfg();renderTk()}render();scrollTo(0,0)}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>irTab(b.dataset.t));
 $('bDemo').addEventListener('click',cargarDemo);
 
-function buscarAhora(){
-  if(!confirm(`Se abrirá GitHub para pedir una búsqueda ahora (gasta ${coste(CFG)} créditos). Pulsa «Create» allí y vuelve en 1 o 2 minutos.`))return;
-  abrirIssue('Buscar ahora','Búsqueda pedida desde la app Radar de cuotas.');
+const TK=()=>LS.get('gh_token','');
+function toast(t,ms){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);if(ms)toast.t=setTimeout(()=>e.hidden=true,ms)}
+async function lanzar(config){
+  const tk=TK();
+  if(!tk){
+    if(config)abrirIssue('Ajustes de búsqueda','Ajustes enviados desde la app Radar de cuotas. No edites el bloque de abajo.\n\n```json\n'+JSON.stringify(config,null,2)+'\n```');
+    else abrirIssue('Buscar ahora','Búsqueda pedida desde la app Radar de cuotas.');
+    return;
+  }
+  toast(config?'Guardando ajustes…':'Pidiendo búsqueda…');
+  try{
+    const r=await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/buscar.yml/dispatches`,{method:'POST',headers:{Authorization:'Bearer '+tk,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:JSON.stringify({ref:'main',inputs:{config:config?JSON.stringify(config):''}})});
+    if(r.status===204){esperar(config);return}
+    toast(r.status===401?'La llave no es válida o ha caducado. Crea otra en Ajustes.':r.status===403||r.status===404?'La llave no tiene permiso sobre radar-cuotas. Revisa que marcaste ese repositorio y «Actions: Read and write».':'GitHub respondió con un error ('+r.status+'). Inténtalo de nuevo.',8000);
+  }catch{toast('Sin conexión. Inténtalo de nuevo.',6000)}
 }
+async function esperar(config){
+  const antes=DATA&&DATA.generado,t0=Date.now();
+  toast((config?'Ajustes enviados. ':'')+'Buscando oportunidades… tarda 1 o 2 minutos.');
+  const tick=async()=>{
+    await cargar();
+    if(DATA&&DATA.generado&&DATA.generado!==antes){if(tab==='tAj')renderCfg();toast('¡Listo! Datos actualizados.',4000);return}
+    if(Date.now()-t0>5*6e4){toast('Está tardando más de lo normal. Vuelve a mirar en unos minutos.',6000);return}
+    setTimeout(tick,15000);
+  };
+  setTimeout(tick,20000);
+}
+function buscarAhora(){lanzar(null)}
 function renderCfg(){
   const c=CFG,todos={...DEPORTES};for(const d of c.deportes)if(!todos[d])todos[d]=d;
   $('cfgDep').innerHTML=Object.entries(todos).map(([k,n])=>`<label class="tog"><span class="nm">${esc(n)}</span><input type="checkbox" name="cdep" value="${esc(k)}"${c.deportes.includes(k)?' checked':''}></label>`).join('');
@@ -337,7 +377,22 @@ function cfgCoste(){
   $('cfgSave').disabled=!c.deportes.length||c.hora_fin<c.hora_inicio;
 }
 $('cfgCard').addEventListener('change',e=>{e.stopPropagation();cfgCoste()});
-$('cfgSave').addEventListener('click',()=>{const c=leerCfg();abrirIssue('Ajustes de búsqueda','Ajustes enviados desde la app Radar de cuotas. No edites el bloque de abajo.\n\n```json\n'+JSON.stringify(c,null,2)+'\n```')});
+$('cfgSave').addEventListener('click',()=>lanzar(leerCfg()));
+function renderTk(){
+  const tk=TK();$('tkEstado').hidden=!tk;$('tkEstado').textContent=tk?'Llave guardada en este móvil: los cambios son inmediatos.':'';
+  $('tkPasos').hidden=!!tk;$('tkCrear').hidden=!!tk;$('tkInput').hidden=!!tk;$('tkGuardar').hidden=!!tk;$('tkBorrar').hidden=!tk;
+  $('cfgNota').textContent=tk?'Se aplica al momento y se hace una búsqueda (1 o 2 minutos).':'Sin llave, se abrirá GitHub con los cambios escritos y tendrás que pulsar «Create». Con la llave de arriba es inmediato.';
+}
+$('tkCrear').href='https://github.com/settings/personal-access-tokens/new?name='+encodeURIComponent('Radar de cuotas '+new Date().toLocaleDateString('es-ES'))+'&description='+encodeURIComponent('Lanza búsquedas de radar-cuotas desde el móvil')+'&actions=write';
+$('tkGuardar').addEventListener('click',async()=>{
+  const v=$('tkInput').value.trim();if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)){toast('Eso no parece una llave de GitHub (empieza por github_pat_).',5000);return}
+  toast('Comprobando la llave…');
+  try{const r=await fetch(`https://api.github.com/repos/${REPO}/actions/workflows`,{headers:{Authorization:'Bearer '+v,Accept:'application/vnd.github+json'}});
+    if(!r.ok){toast('La llave no tiene acceso a radar-cuotas. Revisa el paso 2.',6000);return}}catch{toast('Sin conexión.',5000);return}
+  LS.set('gh_token',v);$('tkInput').value='';renderTk();toast('Llave guardada. Ya puedes cambiar ajustes y buscar al instante.',5000);
+});
+$('tkBorrar').addEventListener('click',()=>{LS.set('gh_token','');renderTk()});
+$('tkCard').addEventListener('change',e=>e.stopPropagation());
 
 /* ======================= guía ======================= */
 function abrir(x){guia={x,legs:x.legs.map(l=>({...l,vista:l.cuota,hecha:false,imp:0})),total:A.importe,red:A.redondeo,paso:-1,salir:false};$('guia').hidden=false;document.body.style.overflow='hidden';renderG()}

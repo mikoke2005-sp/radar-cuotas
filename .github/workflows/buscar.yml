@@ -4,7 +4,12 @@ on:
   schedule:
     # Cada hora; el script decide si toca buscar según docs/config.json
     - cron: "5 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      config:
+        description: "Ajustes nuevos en JSON (vacío = solo buscar)"
+        required: false
+        default: ""
   push:
     branches: [main]
     paths: ["docs/**", "scripts/**", ".github/workflows/**"]
@@ -35,9 +40,9 @@ jobs:
           python-version: "3.12"
       - name: Aplicar ajustes enviados desde la app
         id: ajustes
-        if: github.event_name == 'issues' && startsWith(github.event.issue.title, 'Ajustes')
+        if: (github.event_name == 'issues' && startsWith(github.event.issue.title, 'Ajustes')) || (github.event_name == 'workflow_dispatch' && inputs.config != '')
         env:
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_BODY: ${{ github.event.issue.body || inputs.config }}
         run: echo "msg=$(python scripts/aplicar_ajustes.py 2>&1)" >> "$GITHUB_OUTPUT"
       - name: Buscar cuotas
         if: github.event_name != 'push'
