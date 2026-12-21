@@ -64,7 +64,7 @@ jobs:
           git add docs/data.json docs/config.json
           if [ -f docs/deportes.json ]; then git add docs/deportes.json; fi
           if [ -f cache/oddspapi.json ]; then git add cache/oddspapi.json; fi
-          if git commit -m "Actualizar cuotas"; then git push && echo "cambios=si" >> "$GITHUB_OUTPUT"; else echo "Sin cambios"; fi
+          if git commit -m "Actualizar cuotas"; then (git push || (git pull --rebase -X theirs && git push)) && echo "cambios=si" >> "$GITHUB_OUTPUT"; else echo "Sin cambios"; fi
       - name: Responder y cerrar la petición
         if: github.event_name == 'issues'
         env:
