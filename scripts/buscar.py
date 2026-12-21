@@ -84,6 +84,12 @@ def compactar(ev):
                 mk = mercados.setdefault((m["key"], linea), {"tipo": m["key"], "linea": linea, "cuotas": {}, "act": {}})
                 mk["cuotas"].setdefault(bk["key"], {})[str(o.get("name"))] = o.get("price")
                 mk["act"][bk["key"]] = m.get("last_update") or bk.get("last_update")
+                enl = o.get("link") or m.get("link") or bk.get("link") or ev.get("link")
+                if enl and str(enl).startswith("https://"):
+                    lk = mk.setdefault("lnk", {}).setdefault(bk["key"], {})
+                    lk["_"] = m.get("link") or bk.get("link") or ev.get("link") or enl
+                    if o.get("link"):
+                        lk[str(o.get("name"))] = o["link"]
     return {
         "id": ev.get("id"), "sk": ev.get("sport_key"), "deporte": ev.get("sport_title"), "local": ev.get("home_team"),
         "visitante": ev.get("away_team"), "inicio": ev.get("commence_time"),
@@ -195,7 +201,7 @@ def main():
         activos = [k for k in c["deportes"] if not k.endswith("*")]
     lista = expandir(c["deportes"], activos)
     print(f"Deportes a consultar ({len(lista)}): {lista}")
-    params = urllib.parse.urlencode({"apiKey": clave, "markets": ",".join(c["mercados"]), "oddsFormat": "decimal",
+    params = urllib.parse.urlencode({"apiKey": clave, "markets": ",".join(c["mercados"]), "oddsFormat": "decimal", "includeLinks": "true",
                                      "dateFormat": "iso", "bookmakers": ",".join(CASAS)})
     for dep in lista:
         try:

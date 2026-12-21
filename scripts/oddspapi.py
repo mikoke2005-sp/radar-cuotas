@@ -319,13 +319,15 @@ def _anadir(cli, cache, eventos, fx, casa, torneos):
     m = (bo.get("markets") or {}).get(mid) if mid else None
     if not m or m.get("marketActive") is False:
         return
-    precios = []
+    precios, enlaces_o = [], []
     for oid in outs:
         o = (m.get("outcomes") or {}).get(oid) or {}
         p = ((o.get("players") or {}).get("0") or {})
         if not p.get("active", True) or not p.get("price"):
             return
         precios.append(float(p["price"]))
+        bs = p.get("betslip") or o.get("betslip")
+        enlaces_o.append(bs if isinstance(bs, str) and bs.startswith("https://") else None)
     eq = _equipos(cli, cache, sport_id)
     local = fx.get("participant1Name") or eq.get(str(fx.get("participant1Id")))
     visit = fx.get("participant2Name") or eq.get(str(fx.get("participant2Id")))
@@ -340,6 +342,11 @@ def _anadir(cli, cache, eventos, fx, casa, torneos):
     nombres = [local, "Draw", visit] if len(precios) == 3 else [local, visit]
     ev["mercados"][0]["cuotas"][casa] = dict(zip(nombres, precios))
     ev["mercados"][0]["act"][casa] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    fp = bo.get("fixturePath")
+    if isinstance(fp, str) and fp.startswith("https://"):
+        lk = {"_": fp}
+        lk.update({n: e for n, e in zip(nombres, enlaces_o) if e})
+        ev["mercados"][0].setdefault("lnk", {})[casa] = lk
 
 
 def fusionar(eventos_odds, eventos_op):
@@ -373,6 +380,8 @@ def fusionar(eventos_odds, eventos_op):
                         op["visitante"]: mejor["local"] if girado else mejor["visitante"], "Draw": "Draw"}
                 h2h["cuotas"][casa] = {trad[k]: v for k, v in cs.items()}
                 h2h["act"][casa] = m_op["act"][casa]
+                if casa in m_op.get("lnk", {}):
+                    h2h.setdefault("lnk", {})[casa] = {trad.get(k, k): v for k, v in m_op["lnk"][casa].items()}
             unidos += 1
         else:
             nuevos.append(op)
