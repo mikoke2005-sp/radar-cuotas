@@ -209,6 +209,16 @@ const CASAS={
   leovegas_se:{n:'LeoVegas',web:'https://www.leovegas.es',c:'#ff6a13',proxy:'Suecia'},
   winamax_fr:{n:'Winamax',web:'https://www.winamax.es',c:'#c4001a',proxy:'Francia'},
   codere_it:{n:'Codere',web:'https://www.codere.es',c:'#2e9e3e',proxy:'Italia'},
+  'bet365.es':{n:'bet365',web:'https://www.bet365.es',c:'#126e51',op:1},
+  'bwin.es':{n:'bwin',web:'https://sports.bwin.es',c:'#1a1a1a',op:1},
+  'codere.es':{n:'Codere España',web:'https://apuestas.codere.es',c:'#79c000',op:1},
+  'sportium.es':{n:'Sportium',web:'https://www.sportium.es',c:'#0b4ea2',op:1},
+  'pokerstars.es':{n:'PokerStars Sports',web:'https://www.pokerstars.es/sports/',c:'#b0121b',op:1},
+  'betway.es':{n:'Betway',web:'https://betway.es',c:'#00a826',op:1},
+  'paf.es':{n:'Paf',web:'https://www.paf.es',c:'#2a6ebb',op:1},
+  'winamax.es':{n:'Winamax España',web:'https://www.winamax.es',c:'#e0001b',op:1},
+  '888sport.es':{n:'888sport (OddsPapi)',web:'https://www.888sport.es',c:'#f07800',op:1},
+  'leovegas.es':{n:'LeoVegas España',web:'https://www.leovegas.es',c:'#ff8a3d',op:1},
 };
 const SP={ball:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/></svg>',
   bask:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>'};
@@ -227,6 +237,7 @@ const GRUPOS={Soccer:'Fútbol',Basketball:'Baloncesto',Tennis:'Tenis','American 
 const ORDEN_G=['Soccer','Basketball','Tennis','Handball','Volleyball','Ice Hockey','American Football','Baseball','Mixed Martial Arts','Boxing','Rugby Union','Rugby League'];
 const activos=()=>ACT?ACT.map(d=>d.key):Object.keys(DEPORTES);
 function expandir(lst){const a=activos(),o=[];for(const k of lst){if(k.endsWith('*'))o.push(...a.filter(x=>x.startsWith(k.slice(0,-1))));else if(a.includes(k))o.push(k)}return[...new Set(o)]}
+function opInfo(){const o=DATA&&DATA.oddspapi;if(!o)return '<br><span class="xs">Segunda fuente (bet365, bwin, Codere España): sin activar todavía.</span>';const n=(o.casas||[]).map(k=>CASAS[k]?CASAS[k].n:k).join(', ');return `<br><span class="xs">Segunda fuente: <b>${esc(n||'sin casas')}</b>. ${o.partidos!=null?`${o.partidos} partidos, ${o.unidos||0} cruzados con la primera fuente. `:''}Le quedan <b>${o.restantes??'?'}</b> de 250 consultas este mes${o.motivo?` · ${esc(o.motivo)}`:''}.</span>`}
 const coste=c=>expandir(c.deportes).length*c.mercados.length;
 function abrirIssue(t,b){window.open(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`,'_blank','noopener')}
 
@@ -244,6 +255,7 @@ const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const ini=n=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 
 let A=LS.get('ajustes',{casas:Object.keys(CASAS),importe:100,redondeo:1,min:0.5});
+{const v=LS.get('casas_vistas',null);if(v){const nuevas=Object.keys(CASAS).filter(k=>!v.includes(k));if(nuevas.length){A.casas=[...new Set([...A.casas,...nuevas])];LS.set('ajustes',A)}}LS.set('casas_vistas',Object.keys(CASAS))}
 let DATA=null,DEMO=false,guia=null,tab='tOps';
 
 function proxima(){const hs=horasDe(CFG),t=new Date();t.setMinutes(5,0,0);for(let i=0;i<48;i++){if(t>new Date()&&hs.includes(horaES(t)))return t;t.setHours(t.getHours()+1)}return t}
@@ -328,7 +340,7 @@ function renderHist(){
     :'<p class="mute">Aquí verás cada operación que completes con la guía.</p>';
 }
 function renderAj(){
-  $('ajCasas').innerHTML=Object.entries(CASAS).map(([k,c])=>`<label class="tog"><div class="av" style="background:${c.c}">${esc(ini(c.n))}</div><span class="nm">${esc(c.n)}${c.proxy?`<br><span class="xs mute">Cuotas de la versión de ${esc(c.proxy)}</span>`:''}</span><input type="checkbox" value="${k}"${A.casas.includes(k)?' checked':''}></label>`).join('');
+  $('ajCasas').innerHTML=Object.entries(CASAS).map(([k,c])=>`<label class="tog"><div class="av" style="background:${c.c}">${esc(ini(c.n))}</div><span class="nm">${esc(c.n)}${c.proxy?`<br><span class="xs mute">Cuotas de la versión de ${esc(c.proxy)}</span>`:c.op?`<br><span class="xs mute">Web española · segunda fuente (OddsPapi)</span>`:''}</span><input type="checkbox" value="${k}"${A.casas.includes(k)?' checked':''}></label>`).join('');
   $('ajImp').value=A.importe;$('ajRed').value=String(A.redondeo);$('ajMin').value=A.min;
 }
 $('tAj').addEventListener('change',()=>{A={casas:[...$('ajCasas').querySelectorAll('input:checked')].map(e=>e.value),importe:Math.max(5,+$('ajImp').value||100),redondeo:+$('ajRed').value,min:Math.max(0,+$('ajMin').value||0)};LS.set('ajustes',A);render()});
@@ -389,7 +401,7 @@ function cfgCoste(){
   const c=leerCfg(),hs=horasDe(c),mes=coste(c)*hs.length*30;
   $('cfgHoras').innerHTML=c.hora_fin<c.hora_inicio?'<b style="color:var(--red)">La hora final debe ser posterior a la inicial.</b>':`Buscará a las <b>${hs.map(h=>String(h).padStart(2,'0')+':00').join(', ')}</b>.`;
   const el=$('cfgCoste');el.className='note '+(mes>470?'r':mes>380?'w':'g');
-  el.innerHTML=`${expandir(c.deportes).length} competiciones con partidos. Cada búsqueda gasta <b>${coste(c)} créditos</b>. Al mes: unos <b>${mes}</b> de 500 gratuitos.`+(mes>470?' Es demasiado: quita deportes o busca menos veces.':mes>380?' Queda poco margen para «Buscar ahora».':'')+`<br><span class="xs">Con ${hs.length} ${hs.length===1?'búsqueda':'búsquedas'} al día caben unas <b>${Math.max(1,Math.floor(450/(hs.length*30*c.mercados.length)))}</b> competiciones.</span>`;
+  el.innerHTML=`${expandir(c.deportes).length} competiciones con partidos. Cada búsqueda gasta <b>${coste(c)} créditos</b>. Al mes: unos <b>${mes}</b> de 500 gratuitos.`+(mes>470?' Es demasiado: quita deportes o busca menos veces.':mes>380?' Queda poco margen para «Buscar ahora».':'')+opInfo()+`<br><span class="xs">Con ${hs.length} ${hs.length===1?'búsqueda':'búsquedas'} al día caben unas <b>${Math.max(1,Math.floor(450/(hs.length*30*c.mercados.length)))}</b> competiciones.</span>`;
   $('cfgSave').disabled=!c.deportes.length||c.hora_fin<c.hora_inicio;
 }
 $('cfgCard').addEventListener('change',e=>{e.stopPropagation();if(e.target.name==='cdep'&&e.target.value.endsWith('*')){const keep=leerCfg();CFG={...CFG,...keep};renderCfg()}else cfgCoste()});

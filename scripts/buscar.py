@@ -83,7 +83,7 @@ def compactar(ev):
                 mk["cuotas"].setdefault(bk["key"], {})[str(o.get("name"))] = o.get("price")
                 mk["act"][bk["key"]] = m.get("last_update") or bk.get("last_update")
     return {
-        "id": ev.get("id"), "deporte": ev.get("sport_title"), "local": ev.get("home_team"),
+        "id": ev.get("id"), "sk": ev.get("sport_key"), "deporte": ev.get("sport_title"), "local": ev.get("home_team"),
         "visitante": ev.get("away_team"), "inicio": ev.get("commence_time"),
         "mercados": list(mercados.values()),
     }
@@ -205,6 +205,20 @@ def main():
         except urllib.error.URLError as e:
             errores.append(f"{dep}: {e.reason}")
 
+    info_op = None
+    clave_op = os.environ.get("ODDSPAPI_KEY", "").strip()
+    if clave_op:
+        try:
+            import oddspapi
+            ev_op, info_op = oddspapi.buscar(clave_op, lista, forzar)
+            unidos, nuevos = oddspapi.fusionar(eventos, ev_op)
+            eventos += nuevos
+            info_op.update(partidos=len(ev_op), unidos=unidos)
+            print(f"OddsPapi: {info_op}")
+        except Exception as e:  # una caída de OddsPapi no debe parar la búsqueda principal
+            errores.append(f"OddsPapi: {e}")
+            print("OddsPapi falló:", e)
+
     sbs = detectar(eventos, ahora)
     avisadas_antes = set(previo.get("avisadas", []))
     nuevas = [s for s in sbs if s["clave"] not in avisadas_antes and s["beneficio"] >= BENEFICIO_MIN_AVISO]
@@ -212,7 +226,7 @@ def main():
 
     salida = {
         "generado": ahora.isoformat().replace("+00:00", "Z"),
-        "creditos": creditos, "errores": errores, "casas": CASAS, "consultados": lista,
+        "creditos": creditos, "errores": errores, "casas": CASAS, "consultados": lista, "oddspapi": info_op,
         "avisadas": [s["clave"] for s in sbs], "eventos": eventos,
     }
     os.makedirs(os.path.dirname(SALIDA), exist_ok=True)

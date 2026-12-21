@@ -15,7 +15,7 @@ def main():
     if not m:
         sys.exit("No encuentro los ajustes en el mensaje.")
     d = json.loads(m.group(0))
-    deportes = [x for x in d.get("deportes", []) if isinstance(x, str) and re.fullmatch(r"[a-z0-9_]{3,60}", x)][:15]
+    deportes = [x for x in d.get("deportes", []) if isinstance(x, str) and re.fullmatch(r"[a-z0-9_]{3,60}\*?", x)][:15]
     if not deportes:
         sys.exit("Hace falta al menos un deporte.")
     veces = int(d.get("veces_dia", 3))

@@ -48,6 +48,7 @@ jobs:
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          ODDSPAPI_KEY: ${{ secrets.ODDSPAPI_KEY }}
           APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           case "${{ github.event_name }}" in
@@ -62,6 +63,7 @@ jobs:
           git config user.email "surebets-bot@users.noreply.github.com"
           git add docs/data.json docs/config.json
           if [ -f docs/deportes.json ]; then git add docs/deportes.json; fi
+          if [ -f cache/oddspapi.json ]; then git add cache/oddspapi.json; fi
           if git commit -m "Actualizar cuotas"; then git push && echo "cambios=si" >> "$GITHUB_OUTPUT"; else echo "Sin cambios"; fi
       - name: Responder y cerrar la petición
         if: github.event_name == 'issues'
