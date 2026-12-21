@@ -256,14 +256,15 @@ const ini=n=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
 
 let A=LS.get('ajustes',{casas:Object.keys(CASAS),importe:100,redondeo:1,min:0.5});
 {const v=LS.get('casas_vistas',null);if(v){const nuevas=Object.keys(CASAS).filter(k=>!v.includes(k));if(nuevas.length){A.casas=[...new Set([...A.casas,...nuevas])];LS.set('ajustes',A)}}LS.set('casas_vistas',Object.keys(CASAS))}
+let ESPERA=null;{const g=new URLSearchParams(location.search).get('g');if(g&&!isNaN(new Date(g)))ESPERA={g:new Date(g).getTime(),hasta:Date.now()+6*6e4}}
 let DATA=null,DEMO=false,guia=null,tab='tOps';
 
 function proxima(){const hs=horasDe(CFG),t=new Date();t.setMinutes(5,0,0);for(let i=0;i<48;i++){if(t>new Date()&&hs.includes(horaES(t)))return t;t.setHours(t.getHours()+1)}return t}
 
 /* ======================= detección ======================= */
 const ef=(casa,p)=>1+(p-1)*(1-((CASAS[casa]||{}).com||0));
-function detectar(data){
-  const S=DEMO?{...A,casas:Object.keys(CASAS),min:0}:A;const ok=new Set(S.casas),out=[],ahora=Date.now(),gen=new Date(data.generado).getTime();
+function detectar(data,T){
+  const S=T?T:DEMO?{...A,casas:Object.keys(CASAS),min:0}:A;const ok=new Set(S.casas),out=[],ahora=Date.now(),gen=new Date(data.generado).getTime();
   for(const ev of data.eventos||[]){
     if(new Date(ev.inicio).getTime()<=ahora)continue;
     for(const m of ev.mercados){
@@ -317,6 +318,11 @@ function renderOps(sbs){
   let h='';
   if(DATA&&DATA.errores&&DATA.errores.length&&!DEMO)h+=`<div class="card note r">La última búsqueda tuvo problemas: ${esc(DATA.errores.join(' · '))}</div>`;
   if(A.casas.length<2)h+=`<div class="card note w">Marca al menos dos casas en Ajustes para encontrar oportunidades.</div>`;
+  if(ESPERA&&!DEMO)h+=`<div class="card note w">Llegando la búsqueda nueva del aviso… se actualiza sola en unos segundos.</div>`;
+  if(DATA&&!DEMO){const vis=new Set(sbs.map(x=>x.ev.id+'|'+x.m.tipo+'|'+x.m.linea));const ocultas=detectar(DATA,{...A,casas:Object.keys(CASAS)}).filter(x=>!vis.has(x.ev.id+'|'+x.m.tipo+'|'+x.m.linea));
+    if(ocultas.length){const faltan=[...new Set(ocultas.flatMap(x=>x.legs.map(l=>l.casa)).filter(c=>!A.casas.includes(c)))];
+      h+=`<div class="card note w">Hay <b>${ocultas.length} ${ocultas.length===1?'oportunidad más':'oportunidades más'}</b> con casas que tienes desmarcadas: ${esc(faltan.map(c=>CASAS[c].n).join(', '))}.<br><button id="bOcultas" style="margin-top:10px;min-height:44px">Activar esas casas y verlas</button></div>`;
+      setTimeout(()=>{const b=$('bOcultas');if(b)b.addEventListener('click',()=>{A.casas=[...new Set([...A.casas,...faltan])];LS.set('ajustes',A);render()})});}}
   h+=sbs.map((x,i)=>{
     const G={legs:x.legs.map(l=>({...l,vista:l.cuota,hecha:false,imp:0})),total:A.importe,red:A.redondeo};const P=plan(G);
     return `<article class="card op">
@@ -493,6 +499,9 @@ async function cargar(){
   try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;DATA=await r.json();DEMO=false}
   catch{if(!DATA){$('stat').textContent='Sin conexión';}}
   if(DATA&&!(DATA.eventos||[]).length&&!DATA.generado){$('stat').textContent='Esperando la primera búsqueda'}
+  if(ESPERA&&DATA&&new Date(DATA.generado).getTime()>=ESPERA.g-1000)ESPERA=null;
+  if(ESPERA&&Date.now()>ESPERA.hasta)ESPERA=null;
+  if(ESPERA)setTimeout(cargar,15000);
   if(!DEMO)render();
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

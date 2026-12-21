@@ -121,7 +121,7 @@ def detectar(eventos, ahora):
     return sorted(res, key=lambda r: -r["beneficio"])
 
 
-def avisar(nuevas):
+def avisar(nuevas, generado=""):
     topic = os.environ.get("NTFY_TOPIC", "").strip()
     if not topic or not nuevas:
         return
@@ -131,7 +131,7 @@ def avisar(nuevas):
         f"https://ntfy.sh/{urllib.parse.quote(topic)}", data=cuerpo.encode("utf-8"), method="POST",
         headers={"Title": f"{len(nuevas)} surebet(s) nueva(s): +{mejor['beneficio']:.1f}%".encode("ascii", "ignore").decode() or "Surebets",
                  "Tags": "moneybag", "Priority": "high",
-                 **({"Click": os.environ["APP_URL"]} if os.environ.get("APP_URL") else {})})
+                 **({"Click": os.environ["APP_URL"] + "?g=" + urllib.parse.quote(generado)} if os.environ.get("APP_URL") else {})})
     try:
         urllib.request.urlopen(req, timeout=20).read()
     except urllib.error.URLError as e:
@@ -222,7 +222,7 @@ def main():
     sbs = detectar(eventos, ahora)
     avisadas_antes = set(previo.get("avisadas", []))
     nuevas = [s for s in sbs if s["clave"] not in avisadas_antes and s["beneficio"] >= BENEFICIO_MIN_AVISO]
-    avisar(nuevas)
+    avisar(nuevas, ahora.isoformat().replace("+00:00", "Z"))
 
     salida = {
         "generado": ahora.isoformat().replace("+00:00", "Z"),
