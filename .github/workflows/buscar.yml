@@ -1,0 +1,52 @@
+name: Buscar surebets
+
+on:
+  schedule:
+    # 3 veces al día (hora UTC): 9:00, 15:00 y 20:00 en España (horario de invierno)
+    - cron: "0 8,14,19 * * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["docs/**", "scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: buscar
+  cancel-in-progress: false
+
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Buscar cuotas
+        if: github.event_name != 'push'
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: python scripts/buscar.py
+      - name: Guardar datos
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "surebets-bot"
+          git config user.email "surebets-bot@users.noreply.github.com"
+          git add docs/data.json
+          git commit -m "Actualizar cuotas" || echo "Sin cambios"
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radar de cuotas</title>
+<meta name="theme-color" content="#0a5cff">
+<meta name="description" content="Detector personal de surebets: te avisa y te guía paso a paso. Solo lectura.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Radar">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#0a5cff;--blue2:#0047d1;--green:#00a05a;--red:#e6261f;--amber:#ffb400;--bg:#f2f5fa;--card:#fff;--ink:#0e1116;--mute:#5b6676;--line:#e2e7ee;--soft:#eef2f8;--safe-b:env(safe-area-inset-bottom);--safe-t:env(safe-area-inset-top)}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0e13;--card:#151a22;--ink:#eef1f5;--mute:#98a2b1;--line:#252c37;--soft:#1b222c}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+body{padding-bottom:calc(84px + var(--safe-b))}
+a{color:inherit}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:14px;min-height:52px;padding:0 20px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:var(--ink);color:var(--bg)}
+.btn.p,button.p{background:var(--green);color:#fff;box-shadow:0 6px 16px -6px rgba(0,160,90,.6)}
+.btn.b,button.b{background:var(--blue);color:#fff}
+.btn.o,button.o{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.w{width:100%}
+button:disabled{opacity:.4}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,select{font:inherit;font-size:17px;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:100%}
+
+/* cabecera */
+.top{background:linear-gradient(160deg,var(--blue) 0%,var(--blue2) 100%);color:#fff;padding:calc(18px + var(--safe-t)) 18px 70px;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;right:-60px;top:-40px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),transparent 70%)}
+.bar{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto;position:relative;z-index:1}
+.logo{width:36px;height:36px;border-radius:10px;background:#fff;display:grid;place-items:center}
+.bar h1{font-size:22px;margin:0;font-weight:800;flex:1}
+.stat{font-size:13px;opacity:.9;text-align:right;line-height:1.3}
+.hero{max-width:720px;margin:22px auto 0;position:relative;z-index:1}
+.hero .k{font-size:15px;opacity:.85}
+.hero .v{font-size:46px;font-weight:800;line-height:1.05;margin:2px 0}
+.hero .s{font-size:15px;opacity:.9}
+main{max-width:720px;margin:-48px auto 0;padding:0 14px;position:relative;z-index:2}
+.card{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 10px 30px -18px rgba(14,17,22,.35);border:1px solid var(--line)}
+.list{display:grid;gap:14px}
+.mute{color:var(--mute)}.sm{font-size:14px}.xs{font-size:12.5px}
+h2{font-size:26px;line-height:1.15;margin:4px 0 10px}
+h3{font-size:18px;margin:0}
+
+/* oportunidad */
+.op{display:grid;gap:14px}
+.op .hd{display:flex;gap:12px;align-items:flex-start}
+.sp{width:42px;height:42px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none}
+.op .hd>div:nth-child(2){flex:1}
+.badge{margin-left:auto;background:var(--green);color:#fff;font-weight:800;font-size:17px;border-radius:12px;padding:6px 12px;white-space:nowrap}
+.gain{display:flex;justify-content:space-between;align-items:baseline;background:var(--soft);border-radius:14px;padding:12px 14px}
+.gain b{font-size:22px;color:var(--green)}
+.split{display:flex;height:14px;border-radius:8px;overflow:hidden;gap:3px}
+.split i{display:block;height:100%}
+.legs{display:grid;gap:8px}
+.leg{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;font-size:15px}
+.av{width:34px;height:34px;border-radius:10px;color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
+.leg .q{font-weight:800;font-variant-numeric:tabular-nums}
+.note{border-radius:12px;padding:10px 12px;font-size:14px}
+.note.w{background:rgba(255,180,0,.16)}.note.r{background:rgba(230,38,31,.12)}.note.g{background:rgba(0,160,90,.13)}
+.empty{text-align:center;padding:28px 10px}
+.empty svg{margin:0 auto 6px;display:block}
+
+/* navegación inferior */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 6px calc(6px + var(--safe-b));z-index:20}
+nav button{background:none;color:var(--mute);flex-direction:column;gap:2px;font-size:12px;font-weight:700;min-height:56px;padding:0 14px;border-radius:12px}
+nav button[aria-current=page]{color:var(--blue)}
+nav svg{width:24px;height:24px}
+
+/* guía */
+#guia{position:fixed;inset:0;background:var(--bg);z-index:30;overflow-y:auto;padding-bottom:calc(110px + var(--safe-b))}
+.gtop{background:var(--card);border-bottom:1px solid var(--line);padding:calc(12px + var(--safe-t)) 16px 12px;position:sticky;top:0;z-index:2}
+.gtop .row{display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
+.x{background:var(--soft);color:var(--ink);min-height:44px;width:44px;padding:0;border-radius:12px}
+.prog{display:flex;gap:5px;max-width:720px;margin:10px auto 0}.prog i{flex:1;height:6px;border-radius:6px;background:var(--line)}.prog i.on{background:var(--green)}.prog i.cur{background:var(--blue)}
+.gbody{max-width:720px;margin:0 auto;padding:16px 14px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;grid-template-columns:36px 1fr;gap:12px}
+.n{width:36px;height:36px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;display:grid;place-items:center}
+.pick{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);font-weight:800;font-size:22px;border-radius:14px;padding:10px 18px;margin-top:8px}
+.pick span{background:var(--bg);color:var(--ink);border-radius:8px;padding:0 8px;font-size:16px}
+.amount{font-size:54px;font-weight:800;line-height:1;margin:6px 0 10px;letter-spacing:-.02em}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 14px calc(12px + var(--safe-b));z-index:31}
+.foot .in{max-width:720px;margin:0 auto;display:flex;gap:10px}
+.foot .in>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:9px 4px;border-bottom:1px solid var(--line);text-align:left}.r{text-align:right;white-space:nowrap}
+.tog{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tog:last-child{border:0}
+.tog input{width:24px;height:24px;min-height:auto;accent-color:var(--blue);flex:none}
+.tog .nm{flex:1}
+details{border-top:1px solid var(--line);padding:6px 0}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.sec{margin:22px 4px 8px;font-size:13px;font-weight:700;color:var(--mute)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){.card,.steps li{animation:up .35s ease-out both}@keyframes up{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="bar">
+    <div class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0a5cff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg></div>
+    <h1>Radar de cuotas</h1>
+    <div class="stat" id="stat">Cargando…</div>
+  </div>
+  <div class="hero" id="hero"></div>
+</header>
+
+<main>
+  <!-- Oportunidades -->
+  <section id="tOps" class="list"></section>
+
+  <!-- Historial -->
+  <section id="tHist" hidden>
+    <div class="card"><h2>Tu historial</h2><div id="histBody"></div></div>
+  </section>
+
+  <!-- Ajustes -->
+  <section id="tAj" hidden>
+    <div class="card">
+      <h2>Ajustes</h2>
+      <p class="mute sm" style="margin-top:-4px">Se guardan solo en este móvil. Cada persona puede tener los suyos.</p>
+      <div class="sec">Mis casas de apuestas</div>
+      <p class="sm mute" style="margin:0 0 4px">Marca solo las casas donde tienes cuenta y saldo. Necesitas al menos dos.</p>
+      <div id="ajCasas"></div>
+      <div class="sec">Dinero</div>
+      <label class="sm">Importe total por operación (€)<input id="ajImp" type="number" inputmode="decimal" min="5" step="5"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+        <label class="sm">Redondear a<select id="ajRed"><option value="1">1 €</option><option value="0.1">0,10 €</option><option value="5">5 €</option></select></label>
+        <label class="sm">Beneficio mínimo (%)<input id="ajMin" type="number" inputmode="decimal" min="0" step="0.1"></label>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Avisos en el móvil</h3>
+      <p class="sm">Instala la app gratuita <b>ntfy</b> (<a href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Android</a> · <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">iPhone</a>) y suscríbete al tema privado que te pasó Claude. Te sonará el móvil cuando aparezca una oportunidad.</p>
+      <h3 style="margin-top:14px">Tenerla como app</h3>
+      <p class="sm"><b>iPhone:</b> abre esta web en Safari, pulsa Compartir y luego «Añadir a pantalla de inicio».<br><b>Android:</b> en Chrome, menú ⋮ y «Instalar aplicación» o «Añadir a pantalla de inicio».</p>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <details><summary>¿Qué es una surebet?</summary><p class="sm">Cada casa pone sus cuotas. A veces, juntando la mejor cuota de cada resultado en casas distintas y apostando a <b>todos</b> los resultados, ganas algo pase lo que pase. La app las detecta y te dice cuánto poner en cada casa.</p></details>
+      <details><summary>Riesgos que debes conocer</summary><ul class="sm">
+        <li>Las cuotas cambian rápido. Haz todas las apuestas seguidas y comprueba cada cuota: la app recalcula si ha cambiado.</li>
+        <li>El mercado debe ser el mismo en todas las casas (en fútbol, resultado a 90 minutos; en baloncesto, ganador con prórroga).</li>
+        <li>Las casas pueden limitar cuentas que hacen esto a menudo, o anular apuestas con cuotas erróneas.</li>
+        <li>Los datos se actualizan 3 veces al día: muchas oportunidades ya habrán cambiado cuando las veas.</li></ul></details>
+      <details><summary>Ver un ejemplo</summary><p class="sm">Carga dos oportunidades inventadas para practicar la guía sin riesgo.</p><button class="o w" id="bDemo">Cargar ejemplo</button></details>
+    </div>
+    <p class="xs mute" style="text-align:center;margin:18px 8px">Solo informa y guía: tú decides y apuestas en la web de cada casa. Nunca pide contraseñas. Solo mayores de 18. <a href="https://www.jugarbien.es" target="_blank" rel="noopener">jugarbien.es</a></p>
+  </section>
+</main>
+
+<nav>
+  <button data-t="tOps" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg>Oportunidades</button>
+  <button data-t="tHist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Historial</button>
+  <button data-t="tAj"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ajustes</button>
+</nav>
+
+<div id="guia" hidden></div>
+
+<script>
+{
+/* ======================= datos fijos ======================= */
+const CASAS={
+  williamhill:{n:'William Hill',web:'https://sports.williamhill.es',c:'#1b2a4a'},
+  betfair_ex_eu:{n:'Betfair Exchange',web:'https://www.betfair.es/exchange/plus/',c:'#d48a00',com:.05,ex:1},
+  sport888:{n:'888sport',web:'https://www.888sport.es',c:'#e45a00'},
+  marathonbet:{n:'Marathonbet',web:'https://www.marathonbet.es',c:'#0d3c78'},
+  betsson:{n:'Betsson',web:'https://www.betsson.es',c:'#e6261f'},
+  leovegas_se:{n:'LeoVegas',web:'https://www.leovegas.es',c:'#ff6a13',proxy:'Suecia'},
+  winamax_fr:{n:'Winamax',web:'https://www.winamax.es',c:'#c4001a',proxy:'Francia'},
+  codere_it:{n:'Codere',web:'https://www.codere.es',c:'#2e9e3e',proxy:'Italia'},
+};
+const SP={ball:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/></svg>',
+  bask:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>'};
+const HORAS_UTC=[8,14,19];
+
+/* ======================= utilidades ======================= */
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round(n*100)/100;
+const eur=n=>r2(n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const eur0=n=>Number.isInteger(r2(n))?r2(n).toLocaleString('es-ES')+' €':eur(n);
+const q=n=>Number(n).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=n=>n.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
+const hora=iso=>iso?new Date(iso).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const hace=iso=>{const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'ahora mismo':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} días`};
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const ini=n=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+
+let A=LS.get('ajustes',{casas:Object.keys(CASAS),importe:100,redondeo:1,min:0.5});
+let DATA=null,DEMO=false,guia=null,tab='tOps';
+
+function proxima(){const d=new Date();for(let k=0;k<2;k++)for(const h of HORAS_UTC){const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+k,h));if(t>d)return t}}
+
+/* ======================= detección ======================= */
+const ef=(casa,p)=>1+(p-1)*(1-((CASAS[casa]||{}).com||0));
+function detectar(data){
+  const S=DEMO?{...A,casas:Object.keys(CASAS),min:0}:A;const ok=new Set(S.casas),out=[],ahora=Date.now(),gen=new Date(data.generado).getTime();
+  for(const ev of data.eventos||[]){
+    if(new Date(ev.inicio).getTime()<=ahora)continue;
+    for(const m of ev.mercados){
+      const best={},all={};
+      for(const [casa,cs] of Object.entries(m.cuotas)){
+        if(!ok.has(casa))continue;
+        const lu=m.act&&m.act[casa];if(lu&&gen-new Date(lu).getTime()>30*6e4)continue;
+        for(const [res,p] of Object.entries(cs)){if(!(p>1))continue;const e=ef(casa,p);(all[res]=all[res]||[]).push(e);if(!best[res]||e>best[res].ef)best[res]={res,casa,cuota:p,ef:e}}
+      }
+      const legs=Object.values(best),n=legs.length;
+      if((m.tipo==='h2h'&&n!==2&&n!==3)||(m.tipo==='totals'&&n!==2))continue;
+      if(new Set(legs.map(l=>l.casa)).size<2)continue;
+      const sum=legs.reduce((a,l)=>a+1/l.ef,0);if(sum>=1)continue;
+      const ben=(1/sum-1)*100;if(ben<S.min)continue;
+      const ord={[ev.local]:0,Draw:1,Over:0,Under:1,[ev.visitante]:2};legs.sort((a,b)=>(ord[a.res]??1)-(ord[b.res]??1));
+      legs.forEach((l,i)=>{l.lab={Draw:'Empate',Over:'Más de '+m.linea,Under:'Menos de '+m.linea}[l.res]||l.res;l.sym=m.tipo==='h2h'?(n===3?['1','X','2'][i]:['1','2'][i]):'';
+        const s=all[l.res].sort((a,b)=>b-a);l.vent=s.length>1?s[0]/s[1]:1});
+      const orden=legs.map((_,i)=>i).sort((a,b)=>legs[b].vent-legs[a].vent);
+      const bas=/basket|nba|euroleague/i.test(ev.deporte||'');
+      out.push({ev,m,legs,sum,ben,orden,bas,merc:m.tipo==='h2h'?(n===3?'Resultado final (1X2)':'Ganador del partido'):'Total: más/menos '+m.linea});
+    }
+  }
+  return out.sort((a,b)=>b.ben-a.ben);
+}
+function plan(G){
+  const st=G.red,rd=v=>Math.max(st,Math.round(v/st)*st);
+  const L=G.legs.map(l=>({o:ef(l.casa,l.vista),h:l.hecha,s:l.imp}));
+  const H=L.filter(l=>l.h);
+  const R=H.length?Math.max(...H.map(l=>l.s*l.o)):G.total/L.reduce((a,l)=>a+1/l.o,0);
+  const s=L.map(l=>l.h?l.s:rd(R/l.o));const tot=s.reduce((a,b)=>a+b,0);
+  const ret=L.map((l,i)=>s[i]*l.o-tot);
+  return{s,tot,min:Math.min(...ret),max:Math.max(...ret),ok:Math.min(...ret)>0};
+}
+
+/* ======================= render ======================= */
+function render(){
+  const sbs=DATA?detectar(DATA):[];
+  // estado
+  if(DATA){$('stat').innerHTML=DEMO?'Modo ejemplo<br><a href="./" style="color:#fff">Salir</a>':`Actualizado ${esc(hace(DATA.generado))}<br>próxima ${proxima().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`}
+  const best=sbs[0];
+  $('hero').innerHTML=sbs.length
+    ?`<div class="k">${DEMO?'Ejemplo para practicar':'Oportunidades ahora'}</div><div class="v">${sbs.length===1?'1 surebet':sbs.length+' surebets'}</div><div class="s">La mejor: <b>+${pct(best.ben)}</b> · ${esc(best.ev.local)} vs ${esc(best.ev.visitante)}</div>`
+    :`<div class="k">Oportunidades ahora</div><div class="v">Ninguna</div><div class="s">${DATA?`${(DATA.eventos||[]).length} partidos revisados en tus ${A.casas.length} casas`:'Cargando datos…'}</div>`;
+  if(tab==='tOps')renderOps(sbs);
+  if(tab==='tHist')renderHist();
+}
+function renderOps(sbs){
+  const viejo=DATA&&!DEMO&&Date.now()-new Date(DATA.generado)>20*6e4;
+  let h='';
+  if(DATA&&DATA.errores&&DATA.errores.length&&!DEMO)h+=`<div class="card note r">La última búsqueda tuvo problemas: ${esc(DATA.errores.join(' · '))}</div>`;
+  if(A.casas.length<2)h+=`<div class="card note w">Marca al menos dos casas en Ajustes para encontrar oportunidades.</div>`;
+  h+=sbs.map((x,i)=>{
+    const G={legs:x.legs.map(l=>({...l,vista:l.cuota,hecha:false,imp:0})),total:A.importe,red:A.redondeo};const P=plan(G);
+    return `<article class="card op">
+      <div class="hd"><div class="sp">${x.bas?SP.bask:SP.ball}</div><div><h3>${esc(x.ev.local)} vs ${esc(x.ev.visitante)}</h3><div class="sm mute">${esc(hora(x.ev.inicio))} · ${esc(x.merc)}</div></div><div class="badge">+${pct(x.ben)}</div></div>
+      <div class="gain"><span>Con <b style="color:inherit;font-size:inherit">${eur0(P.tot)}</b> ganas al menos</span><b>+${eur(P.min)}</b></div>
+      <div class="split" aria-hidden="true">${x.legs.map((l,k)=>`<i style="flex:${P.s[k]};background:${CASAS[l.casa].c}"></i>`).join('')}</div>
+      <div class="legs">${x.legs.map((l,k)=>`<div class="leg"><div class="av" style="background:${CASAS[l.casa].c}">${esc(ini(CASAS[l.casa].n))}</div><div><b>${esc(l.lab)}</b><div class="xs mute">${esc(CASAS[l.casa].n)} · apuesta ${eur0(P.s[k])}</div></div><div class="q">${q(l.cuota)}</div></div>`).join('')}</div>
+      ${viejo?`<div class="note w">Datos de ${esc(hace(DATA.generado))}: es probable que alguna cuota haya cambiado. La guía te pedirá comprobarlas.</div>`:''}
+      <button class="p w" data-i="${i}">Empezar · ${x.legs.length} pasos →</button>
+    </article>`}).join('');
+  if(!sbs.length&&DATA)h+=`<div class="card empty"><svg width="84" height="84" viewBox="0 0 84 84" fill="none"><circle cx="42" cy="42" r="40" fill="var(--soft)"/><path d="M24 52l12-12 9 9 15-17" stroke="var(--blue)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3>Ahora mismo no hay surebets</h3><p class="sm mute">Es lo normal: aparecen de vez en cuando y duran poco. Si tienes ntfy, te sonará el móvil cuando salga una.</p>${DEMO?'':'<button class="o" id="bDemo2">Ver un ejemplo para practicar</button>'}</div>`;
+  $('tOps').innerHTML=h;
+  for(const b of $('tOps').querySelectorAll('button[data-i]'))b.addEventListener('click',()=>abrir(sbs[+b.dataset.i]));
+  const d2=$('bDemo2');if(d2)d2.addEventListener('click',cargarDemo);
+}
+function renderHist(){
+  const h=LS.get('historial',[]);
+  const tot=h.filter(x=>!x.demo).reduce((a,x)=>a+x.min,0);
+  $('histBody').innerHTML=h.length?`<div class="gain" style="margin-bottom:10px"><span>Beneficio previsto total</span><b>${eur(tot)}</b></div><table><tr><th>Fecha</th><th>Partido</th><th class="r">Apostado</th><th class="r">Ganancia</th></tr>${h.slice().reverse().map(x=>`<tr><td>${esc(new Date(x.fecha).toLocaleDateString('es-ES',{day:'numeric',month:'short'}))}</td><td>${esc(x.partido)}${x.demo?' <span class="xs mute">(ejemplo)</span>':''}</td><td class="r">${eur0(x.total)}</td><td class="r" style="color:var(--green);font-weight:700">${x.min===x.max?eur(x.min):eur(x.min)+' a '+eur(x.max)}</td></tr>`).join('')}</table>`
+    :'<p class="mute">Aquí verás cada operación que completes con la guía.</p>';
+}
+function renderAj(){
+  $('ajCasas').innerHTML=Object.entries(CASAS).map(([k,c])=>`<label class="tog"><div class="av" style="background:${c.c}">${esc(ini(c.n))}</div><span class="nm">${esc(c.n)}${c.proxy?`<br><span class="xs mute">Cuotas de la versión de ${esc(c.proxy)}</span>`:''}</span><input type="checkbox" value="${k}"${A.casas.includes(k)?' checked':''}></label>`).join('');
+  $('ajImp').value=A.importe;$('ajRed').value=String(A.redondeo);$('ajMin').value=A.min;
+}
+$('tAj').addEventListener('change',()=>{A={casas:[...$('ajCasas').querySelectorAll('input:checked')].map(e=>e.value),importe:Math.max(5,+$('ajImp').value||100),redondeo:+$('ajRed').value,min:Math.max(0,+$('ajMin').value||0)};LS.set('ajustes',A);render()});
+
+function irTab(t){tab=t;for(const s of ['tOps','tHist','tAj'])$(s).hidden=s!==t;for(const b of document.querySelectorAll('nav button')){if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}if(t==='tAj')renderAj();render();scrollTo(0,0)}
+for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>irTab(b.dataset.t));
+$('bDemo').addEventListener('click',cargarDemo);
+
+/* ======================= guía ======================= */
+function abrir(x){guia={x,legs:x.legs.map(l=>({...l,vista:l.cuota,hecha:false,imp:0})),total:A.importe,red:A.redondeo,paso:-1,salir:false};$('guia').hidden=false;document.body.style.overflow='hidden';renderG()}
+function cerrar(){guia=null;$('guia').hidden=true;document.body.style.overflow='';render()}
+function renderG(){
+  const G=guia,x=G.x,P=plan(G),n=G.legs.length;
+  const prog=`<div class="prog">${x.orden.map((k,j)=>`<i class="${G.legs[k].hecha?'on':j===G.paso?'cur':''}"></i>`).join('')}</div>`;
+  const top=`<div class="gtop"><div class="row"><button class="x" id="gX" aria-label="Salir">✕</button><div style="flex:1"><div class="xs mute">${esc(hora(x.ev.inicio))}</div><b>${esc(x.ev.local)} vs ${esc(x.ev.visitante)}</b></div></div>${prog}</div>`;
+  let body='',foot='';
+  if(G.paso===-1){
+    body=`<h2>Vas a hacer ${n} apuestas, una en cada casa</h2>
+    <p class="mute" style="margin-top:-4px">Así cubres todos los resultados. Hazlas seguidas, mejor en menos de 5 minutos.</p>
+    <div class="card"><label class="sm">¿Cuánto quieres usar en total? (€)<input id="gTot" type="number" inputmode="decimal" min="5" step="5" value="${G.total}"></label>
+    <div class="legs" style="margin-top:14px">${x.orden.map((k,j)=>{const l=G.legs[k],c=CASAS[l.casa];return `<div class="leg"><div class="av" style="background:${c.c}">${j+1}</div><div><b>${esc(c.n)}</b><div class="xs mute">${esc(l.lab)} · cuota ${q(l.cuota)}</div></div><div class="q">${eur0(P.s[k])}</div></div>`}).join('')}</div>
+    <div class="gain" style="margin-top:14px"><span>Ganas pase lo que pase</span><b>+${eur(P.min)}${P.min!==P.max?' a '+eur(P.max):''}</b></div></div>
+    <p class="sm mute">Antes de empezar, comprueba que tienes saldo en ${G.legs.map(l=>esc(CASAS[l.casa].n)).join(', ')}.</p>`;
+    foot=`<button class="p w" id="gGo">Empezar →</button>`;
+  } else if(G.paso<n){
+    const k=x.orden[G.paso],l=G.legs[k],c=CASAS[l.casa],algo=G.legs.some(y=>y.hecha);
+    const o0=ef(l.casa,l.cuota),o1=ef(l.casa,l.vista);
+    let aviso='';
+    if(!P.ok)aviso=algo?`<div class="note r"><b>Con esta cuota ya no ganas en todos los casos.</b> Si sigues, el resultado irá de <b>${eur(P.min)}</b> a <b>${eur(P.max)}</b>. Si otra de tus casas paga igual o más por «${esc(l.lab)}», apuesta allí y escribe esa cuota.</div>`
+      :`<div class="note r"><b>No apuestes.</b> Con esta cuota la oportunidad ha desaparecido. No has gastado nada.</div>`;
+    else if(o1<o0-1e-9)aviso=`<div class="note w">La cuota ha bajado, pero aún compensa. Importes recalculados.</div>`;
+    else if(o1>o0+1e-9)aviso=`<div class="note g">La cuota ha subido: mejor para ti. Importes recalculados.</div>`;
+    const mostrar=P.ok||algo;
+    body=`<div style="display:flex;gap:12px;align-items:center;margin:6px 0 14px"><div class="av" style="background:${c.c};width:48px;height:48px;font-size:16px;border-radius:14px">${esc(ini(c.n))}</div><div><div class="xs mute">Apuesta ${G.paso+1} de ${n}</div><h2 style="margin:0">${esc(c.n)}</h2></div></div>
+    <ol class="steps">
+      <li><span class="n">1</span><div><b>Abre ${esc(c.n)}</b> e inicia sesión con tu cuenta.<br><a class="btn b" style="margin-top:8px" href="${esc(c.web)}" target="_blank" rel="noopener">Abrir ${esc(c.n)} ↗</a>${c.proxy?`<div class="xs mute" style="margin-top:6px">Estas cuotas vienen de la versión de ${esc(c.proxy)}. En la web española pueden ser distintas.</div>`:''}</div></li>
+      <li><span class="n">2</span><div><b>Busca el partido</b><br>${esc(x.ev.local)} vs ${esc(x.ev.visitante)} · ${esc(hora(x.ev.inicio))}<br><span class="sm mute">Mercado: <b>${esc(x.merc)}</b>${x.m.tipo==='h2h'&&n===3?' (también «1X2» o «Resultado del partido»)':x.bas?' (incluida la prórroga)':''}</span></div></li>
+      <li><span class="n">3</span><div><b>Toca esta opción</b><br><span class="pick">${x.legs[k].sym?`<span>${esc(l.sym)}</span>`:''}${esc(l.lab)}</span>${c.ex?'<div class="xs mute" style="margin-top:6px">En el exchange, columna azul «A favor» (no la rosa).</div>':''}</div></li>
+      <li><span class="n">4</span><div><b>Comprueba la cuota</b>. Debería ser <b>${q(l.cuota)}</b>. Si ves otra, escríbela:<input id="gQ" type="number" inputmode="decimal" step="0.01" min="1.01" value="${l.vista}" style="margin-top:8px;max-width:160px"></div></li>
+      ${mostrar?`<li><span class="n">5</span><div><b>Escribe este importe en el boleto</b><div class="amount">${eur0(P.s[k])}</div><button class="o" id="gCp">Copiar importe</button></div></li>
+      <li><span class="n">6</span><div><b>Pulsa «Apostar» en la web</b> y espera la confirmación. Después vuelve aquí y pulsa el botón verde.<label class="xs mute" style="display:block;margin-top:8px">Importe apostado de verdad (€)<input id="gH" type="number" inputmode="decimal" step="0.01" value="${P.s[k]}" style="max-width:160px"></label></div></li>`:''}
+    </ol>${aviso?`<div style="margin-top:12px">${aviso}</div>`:''}`;
+    foot=mostrar?`<button class="o" id="gNo">No he podido</button><button class="p" id="gOk">✓ Ya he apostado</button>`:`<button class="o w" id="gX2">Volver a la lista</button>`;
+  } else {
+    body=`<div class="card" style="text-align:center;margin-top:10px"><svg width="72" height="72" viewBox="0 0 72 72"><circle cx="36" cy="36" r="34" fill="var(--green)"/><path d="M22 37l9 9 19-20" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h2>¡Hecho! Todo cubierto.</h2><p>Pase lo que pase, ${P.min===P.max?`ganas <b style="color:var(--green)">${eur(P.min)}</b>`:`el resultado irá de <b>${eur(P.min)}</b> a <b>${eur(P.max)}</b>`}.</p></div>
+    <div class="card" style="margin-top:12px"><table><tr><th>Casa</th><th>Apuesta</th><th class="r">Importe</th><th class="r">Si gana</th></tr>${G.legs.map(l=>`<tr><td>${esc(CASAS[l.casa].n)}</td><td>${esc(l.lab)} · ${q(l.vista)}</td><td class="r">${eur(l.imp)}</td><td class="r">${eur(l.imp*ef(l.casa,l.vista))}</td></tr>`).join('')}</table>
+    <p class="sm mute">Cuando acabe el partido, la casa del resultado ganador te paga sola. No tienes que hacer nada más.</p></div>`;
+    foot=`<button class="p w" id="gFin">Terminar</button>`;
+  }
+  $('guia').innerHTML=top+`<div class="gbody">${body}</div><div class="foot"><div class="in">${foot}</div></div>`;
+  const on=(i,e,f)=>{const el=$(i);if(el)el.addEventListener(e,f)};
+  on('gX','click',()=>{if(!G.legs.some(l=>l.hecha)||G.paso>=n||G.salir)return cerrar();G.salir=true;$('gX').textContent='¿Salir?';$('gX').style.width='auto';$('gX').style.padding='0 12px'});
+  on('gX2','click',cerrar);on('gFin','click',cerrar);
+  on('gTot','change',e=>{G.total=Math.max(5,+e.target.value||G.total);renderG()});
+  on('gGo','click',()=>{G.paso=0;renderG();$('guia').scrollTo(0,0)});
+  on('gQ','change',e=>{const v=+String(e.target.value).replace(',','.');if(v>1){G.legs[x.orden[G.paso]].vista=v;renderG()}});
+  on('gCp','click',async e=>{try{await navigator.clipboard.writeText(String(P.s[x.orden[G.paso]]).replace('.',','));e.target.textContent='Copiado ✓'}catch{e.target.textContent='Cópialo a mano'}});
+  on('gOk','click',()=>{const k=x.orden[G.paso],l=G.legs[k];l.hecha=true;l.imp=+$('gH').value||P.s[k];G.paso++;if(G.paso>=n)guardar();renderG();$('guia').scrollTo(0,0)});
+  on('gNo','click',()=>{if(!G.legs.some(l=>l.hecha))return cerrar();const k=x.orden[G.paso];$('guia').querySelector('.gbody').insertAdjacentHTML('beforeend',`<div class="note r" style="margin-top:12px"><b>Ya tienes apuestas hechas.</b> Cubre «${esc(G.legs[k].lab)}» en otra casa donde tengas cuenta, aunque la cuota sea algo peor. Escribe esa cuota en el paso 4 y la app te dirá cuánto apostar y cómo queda.</div>`)});
+}
+function guardar(){const P=plan(guia);const h=LS.get('historial',[]);h.push({fecha:new Date().toISOString(),partido:guia.x.ev.local+' vs '+guia.x.ev.visitante,total:P.tot,min:P.min,max:P.max,demo:DEMO});LS.set('historial',h)}
+
+/* ======================= carga ======================= */
+function cargarDemo(){
+  const t=new Date(Date.now()+3*36e5).toISOString(),g=new Date().toISOString();
+  const mk=(c)=>({tipo:'h2h',linea:null,cuotas:c,act:Object.fromEntries(Object.keys(c).map(k=>[k,g]))});
+  DEMO=true;
+  DATA={generado:g,eventos:[
+    {id:'d1',deporte:'Ejemplo · fútbol',local:'Real Montaña',visitante:'Unión Costa',inicio:t,mercados:[mk({williamhill:{'Real Montaña':2.6,Draw:3.4,'Unión Costa':3.1},sport888:{'Real Montaña':2.4,Draw:3.7,'Unión Costa':3.0},marathonbet:{'Real Montaña':2.5,Draw:3.3,'Unión Costa':3.3}})]},
+    {id:'d2',deporte:'Ejemplo · basketball',local:'Lobos',visitante:'Halcones',inicio:t,mercados:[mk({betsson:{Lobos:2.12,Halcones:1.8},codere_it:{Lobos:1.85,Halcones:2.04}})]}]};
+  irTab('tOps');
+}
+async function cargar(){
+  try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;DATA=await r.json();DEMO=false}
+  catch{if(!DATA){$('stat').textContent='Sin conexión';}}
+  if(DATA&&!(DATA.eventos||[]).length&&!DATA.generado){$('stat').textContent='Esperando la primera búsqueda'}
+  if(!DEMO)render();
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+cargar();setInterval(()=>{if(!guia&&!DEMO)cargar()},5*6e4);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!guia&&!DEMO)cargar()});
+}
+</script>
+</body>
+</html>

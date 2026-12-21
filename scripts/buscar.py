@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""
+Busca cuotas en The Odds API y escribe docs/data.json para la app.
+Si encuentra surebets nuevas, envía un aviso al móvil con ntfy.
+
+Solo lectura: no apuesta ni se conecta a ninguna casa de apuestas.
+Variables de entorno:
+  ODDS_API_KEY  (obligatoria) clave de The Odds API
+  NTFY_TOPIC    (opcional)    tema de ntfy para los avisos
+  APP_URL       (opcional)    dirección de la app, para abrirla desde el aviso
+"""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+DEPORTES = [
+    "soccer_spain_la_liga",
+    "soccer_epl",
+    "soccer_uefa_champs_league",
+    "basketball_euroleague",
+]
+# Casas con web española (máximo 10 para que cuente como una sola región)
+CASAS = ["williamhill", "betfair_ex_eu", "sport888", "marathonbet", "betsson",
+         "leovegas_se", "winamax_fr", "codere_it"]
+COMISIONES = {"betfair_ex_eu": 0.05}
+BENEFICIO_MIN_AVISO = 0.5     # % mínimo para enviar aviso al móvil
+ANTIGUEDAD_MAX_MIN = 30
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SALIDA = os.path.join(RAIZ, "docs", "data.json")
+
+
+def pedir(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "surebets-personal/1.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8")), {k.lower(): v for k, v in r.headers.items()}
+
+
+def fecha(s):
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def compactar(ev):
+    """Deja solo lo que la app necesita."""
+    mercados = {}
+    for bk in ev.get("bookmakers", []):
+        for m in bk.get("markets", []):
+            if m.get("key") not in ("h2h", "totals"):
+                continue
+            for o in m.get("outcomes", []):
+                linea = o.get("point") if m["key"] == "totals" else None
+                mk = mercados.setdefault((m["key"], linea), {"tipo": m["key"], "linea": linea, "cuotas": {}, "act": {}})
+                mk["cuotas"].setdefault(bk["key"], {})[str(o.get("name"))] = o.get("price")
+                mk["act"][bk["key"]] = m.get("last_update") or bk.get("last_update")
+    return {
+        "id": ev.get("id"), "deporte": ev.get("sport_title"), "local": ev.get("home_team"),
+        "visitante": ev.get("away_team"), "inicio": ev.get("commence_time"),
+        "mercados": list(mercados.values()),
+    }
+
+
+def detectar(eventos, ahora):
+    res = []
+    for ev in eventos:
+        ini = fecha(ev["inicio"])
+        if ini and ini <= ahora:
+            continue
+        for m in ev["mercados"]:
+            mejores = {}
+            for casa, cs in m["cuotas"].items():
+                lu = fecha(m["act"].get(casa))
+                if lu and (ahora - lu).total_seconds() > ANTIGUEDAD_MAX_MIN * 60:
+                    continue
+                for nombre, p in cs.items():
+                    try:
+                        p = float(p)
+                    except (TypeError, ValueError):
+                        continue
+                    efe = 1 + (p - 1) * (1 - COMISIONES.get(casa, 0))
+                    if p > 1 and (nombre not in mejores or efe > mejores[nombre][0]):
+                        mejores[nombre] = (efe, casa)
+            n = len(mejores)
+            if (m["tipo"] == "h2h" and n not in (2, 3)) or (m["tipo"] == "totals" and n != 2):
+                continue
+            if len({c for _, c in mejores.values()}) < 2:
+                continue
+            suma = sum(1 / e for e, _ in mejores.values())
+            if suma < 1:
+                res.append({"clave": f"{ev['id']}|{m['tipo']}|{m['linea']}|" + ",".join(sorted(f"{c}{round(e, 3)}" for e, c in mejores.values())),
+                            "partido": f"{ev['local']} vs {ev['visitante']}", "beneficio": (1 / suma - 1) * 100})
+    return sorted(res, key=lambda r: -r["beneficio"])
+
+
+def avisar(nuevas):
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic or not nuevas:
+        return
+    mejor = nuevas[0]
+    cuerpo = "\n".join(f"+{s['beneficio']:.2f}%  {s['partido']}" for s in nuevas[:5])
+    req = urllib.request.Request(
+        f"https://ntfy.sh/{urllib.parse.quote(topic)}", data=cuerpo.encode("utf-8"), method="POST",
+        headers={"Title": f"{len(nuevas)} surebet(s) nueva(s): +{mejor['beneficio']:.1f}%".encode("ascii", "ignore").decode() or "Surebets",
+                 "Tags": "moneybag", "Priority": "high",
+                 **({"Click": os.environ["APP_URL"]} if os.environ.get("APP_URL") else {})})
+    try:
+        urllib.request.urlopen(req, timeout=20).read()
+    except urllib.error.URLError as e:
+        print("No se pudo enviar el aviso:", e)
+
+
+def main():
+    clave = os.environ.get("ODDS_API_KEY", "").strip()
+    if not clave:
+        print("Falta el secreto ODDS_API_KEY: no se busca nada todavía.")
+        return
+    ahora = datetime.now(timezone.utc)
+    previo = {}
+    try:
+        with open(SALIDA, encoding="utf-8") as f:
+            previo = json.load(f)
+    except (OSError, ValueError):
+        pass
+
+    eventos, creditos, errores = [], None, []
+    params = urllib.parse.urlencode({"apiKey": clave, "markets": "h2h", "oddsFormat": "decimal",
+                                     "dateFormat": "iso", "bookmakers": ",".join(CASAS)})
+    for dep in DEPORTES:
+        try:
+            datos, cab = pedir(f"https://api.the-odds-api.com/v4/sports/{dep}/odds?{params}")
+            eventos += [compactar(e) for e in datos]
+            creditos = cab.get("x-requests-remaining", creditos)
+        except urllib.error.HTTPError as e:
+            errores.append(f"{dep}: error {e.code}")
+        except urllib.error.URLError as e:
+            errores.append(f"{dep}: {e.reason}")
+
+    sbs = detectar(eventos, ahora)
+    avisadas_antes = set(previo.get("avisadas", []))
+    nuevas = [s for s in sbs if s["clave"] not in avisadas_antes and s["beneficio"] >= BENEFICIO_MIN_AVISO]
+    avisar(nuevas)
+
+    salida = {
+        "generado": ahora.isoformat().replace("+00:00", "Z"),
+        "creditos": creditos, "errores": errores, "casas": CASAS,
+        "avisadas": [s["clave"] for s in sbs], "eventos": eventos,
+    }
+    os.makedirs(os.path.dirname(SALIDA), exist_ok=True)
+    with open(SALIDA, "w", encoding="utf-8") as f:
+        json.dump(salida, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"{len(eventos)} eventos, {len(sbs)} surebets, {len(nuevas)} avisadas, créditos: {creditos}, errores: {errores}")
+
+
+if __name__ == "__main__":
+    main()
