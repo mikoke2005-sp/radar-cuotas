@@ -276,7 +276,11 @@ def buscar(clave, deportes, forzar=False):
     reg = cache.setdefault("registro", {})
     hechas_hoy = reg.get(hoy.date().isoformat(), 0)
     info["coste"], info["por_dia"] = coste, por_dia
-    if disponible < coste or (not forzar and hechas_hoy >= max(1, por_dia)) or (not forzar and por_dia == 0):
+    ultima = reg.get("ultima")
+    if ultima and (hoy - datetime.fromisoformat(ultima)).total_seconds() < 15 * 60:
+        info["motivo"] = "Ya se consultó hace menos de 15 minutos"
+        return [], info
+    if disponible < coste or hechas_hoy >= max(1, por_dia) + (2 if forzar else 0):
         info["motivo"] = f"Ahorro de consultas: hoy ya se hicieron {hechas_hoy} (caben {por_dia} al día)"
         _guardar_cache(cache)
         return [], info
@@ -290,6 +294,7 @@ def buscar(clave, deportes, forzar=False):
     except RuntimeError as e:
         info["motivo"] = str(e)
     reg[hoy.date().isoformat()] = hechas_hoy + 1
+    reg["ultima"] = hoy.isoformat()
     for k in list(reg):
         if k < (hoy - timedelta(days=40)).date().isoformat():
             del reg[k]
